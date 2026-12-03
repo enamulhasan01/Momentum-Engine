@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <chrono>
+#include <initializer_list>
 #include <random>
 #include <stdlib.h>
 #include <string>
@@ -273,122 +274,82 @@ void draw_clouds() {
 
 // Airplane, obstacles, and coins
 
+struct PlanePoint {
+    float x, y;
+};
+
+static void drawPlanePanel(std::initializer_list<PlanePoint> points, float r, float g, float b) {
+    glColor3f(r, g, b);
+    glBegin(GL_TRIANGLE_FAN);
+    for (const auto& point : points) glVertex2f(point.x, point.y);
+    glEnd();
+
+    glColor3f(0.06f, 0.11f, 0.18f);
+    glBegin(GL_QUADS);
+    PlanePoint previous = *(points.end() - 1);
+    for (const auto& point : points) {
+        const float dx = point.x - previous.x;
+        const float dy = point.y - previous.y;
+        const float scale = 0.9f / std::hypot(dx, dy);
+        const float along_x = dx * scale;
+        const float along_y = dy * scale;
+        const float side_x = -along_y;
+        const float side_y = along_x;
+        glVertex2f(previous.x - along_x + side_x, previous.y - along_y + side_y);
+        glVertex2f(previous.x - along_x - side_x, previous.y - along_y - side_y);
+        glVertex2f(point.x + along_x - side_x, point.y + along_y - side_y);
+        glVertex2f(point.x + along_x + side_x, point.y + along_y + side_y);
+        previous = point;
+    }
+    glEnd();
+}
+
 void draw_airplane(float ox, float oy) {
     glPushMatrix();
     glTranslatef(ox, oy, 0);
-
     glScalef(PLANE_SCALE, PLANE_SCALE, 1.0f);
 
-    if (plane_phase == 0 && current_scene == 1) {
-        glColor4f(0.0f, 0.0f, 0.0f, 0.18f);
-        glBegin(GL_POLYGON);
-            glVertex2f(12, -22); glVertex2f(105, -22); glVertex2f(112, -18);
-            glVertex2f(95, -15); glVertex2f(25, -15); glVertex2f(8, -18);
+    const bool wheels_down = plane_phase == 0 && current_scene == 1;
+    if (wheels_down) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glColor4f(0.04f, 0.08f, 0.13f, 0.26f);
+        glBegin(GL_TRIANGLE_FAN);
+            glVertex2f(10, -24); glVertex2f(104, -24); glVertex2f(113, -20);
+            glVertex2f(99, -17); glVertex2f(22, -17);
         glEnd();
-    }
+        glDisable(GL_BLEND);
 
-    glColor3f(0.18f, 0.18f, 0.20f);
-    glBegin(GL_POLYGON);
-        glVertex2f(0, -2); glVertex2f(14, -3); glVertex2f(14, 3); glVertex2f(0, 2);
-    glEnd();
-    fillRect(0, -1, 5, 2, 0.05f, 0.05f, 0.05f);
-
-    glBegin(GL_POLYGON);
-        glColor3f(0.85f, 0.90f, 0.95f); glVertex2f(12, -3);
-        glColor3f(0.90f, 0.95f, 1.00f); glVertex2f(55, -5);
-        glColor3f(0.95f, 0.98f, 1.00f); glVertex2f(98, -5);
-        glColor3f(1.00f, 1.00f, 1.00f); glVertex2f(125, -1);
-        glColor3f(0.90f, 0.95f, 1.00f); glVertex2f(120, 5);
-        glColor3f(0.85f, 0.90f, 0.95f); glVertex2f(98, 8);
-        glColor3f(0.80f, 0.85f, 0.90f); glVertex2f(65, 8);
-        glColor3f(0.75f, 0.80f, 0.85f); glVertex2f(35, 6);
-        glColor3f(0.70f, 0.75f, 0.80f); glVertex2f(12, 3);
-    glEnd();
-
-    glBegin(GL_POLYGON);
-        glColor3f(1.00f, 1.00f, 1.0f);  glVertex2f(25, 2); glVertex2f(88, 3);
-        glColor3f(0.85f, 0.90f, 1.0f); glVertex2f(105, 5); glVertex2f(75, 6); glVertex2f(35, 5);
-    glEnd();
-
-    glColor3f(0.70f, 0.74f, 0.78f);
-    glBegin(GL_POLYGON);
-        glVertex2f(115, -3); glVertex2f(138, 1); glVertex2f(115, 5);
-    glEnd();
-
-    glColor3f(0.08f, 0.10f, 0.12f);
-    glBegin(GL_POLYGON);
-        glVertex2f(68, 8); glVertex2f(73, 15); glVertex2f(88, 18); glVertex2f(102, 8);
-    glEnd();
-
-    glColor3f(0.20f, 0.60f, 1.00f);
-    glBegin(GL_POLYGON);
-        glVertex2f(74, 14); glVertex2f(86, 15); glVertex2f(82, 11); glVertex2f(75, 10);
-    glEnd();
-
-    glColor3f(0.50f, 0.55f, 0.60f);
-    glBegin(GL_POLYGON);
-        glVertex2f(63, -5); glVertex2f(87, -5); glVertex2f(80, -11); glVertex2f(64, -11);
-    glEnd();
-    fillRect(78, -10, 5, 4, 0.08f, 0.08f, 0.08f);
-
-    glBegin(GL_POLYGON);
-        glColor3f(0.72f, 0.76f, 0.80f); glVertex2f(18, 4);
-        glColor3f(0.85f, 0.90f, 0.95f); glVertex2f(42, 6);
-        glColor3f(0.40f, 0.60f, 0.90f); glVertex2f(24, 38);
-        glColor3f(0.30f, 0.50f, 0.80f); glVertex2f(12, 37);
-    glEnd();
-
-    fillRect(11, 35, 16, 2.5f, 0.15f, 0.35f, 0.70f);
-
-    glBegin(GL_POLYGON);
-        glColor3f(0.75f, 0.80f, 0.85f); glVertex2f(2, -2);
-        glColor3f(0.65f, 0.70f, 0.75f); glVertex2f(30, -2);
-        glColor3f(0.50f, 0.55f, 0.60f); glVertex2f(20, -8);
-        glColor3f(0.40f, 0.45f, 0.50f); glVertex2f(0, -6);
-    glEnd();
-
-    glBegin(GL_POLYGON);
-        glColor3f(0.85f, 0.90f, 0.95f); glVertex2f(40, -1);
-        glColor3f(0.75f, 0.80f, 0.85f); glVertex2f(84, -2);
-        glColor3f(0.55f, 0.60f, 0.65f); glVertex2f(66, -16);
-        glColor3f(0.45f, 0.50f, 0.55f); glVertex2f(30, -14);
-    glEnd();
-
-    glBegin(GL_POLYGON);
-        glColor3f(0.95f, 0.98f, 1.00f); glVertex2f(45, -2); glVertex2f(72, -3);
-        glColor3f(0.65f, 0.75f, 0.85f); glVertex2f(58, -8); glVertex2f(40, -7);
-    glEnd();
-
-    fillRect(46, -20, 24, 5, 0.80f, 0.82f, 0.85f);
-    fillCircle(46, -17.5f, 2.5f, 0.80f, 0.82f, 0.85f, 12);
-    fillCircle(70, -17.5f, 2.5f, 0.80f, 0.82f, 0.85f, 12);
-
-    fillRect(28, -15, 38, 1.5f, 0.35f, 0.45f, 0.55f);
-
-    if (plane_phase == 0 && current_scene == 1) {
-        glColor3f(0.25f, 0.25f, 0.25f);
+        glColor3f(0.08f, 0.13f, 0.20f);
         glLineWidth(2.5f);
         glBegin(GL_LINES);
-            glVertex2f(56, -5);  glVertex2f(52, -21);
-            glVertex2f(97, -4);  glVertex2f(97, -20);
+            glVertex2f(56, -5); glVertex2f(52, -21);
+            glVertex2f(97, -4); glVertex2f(97, -20);
         glEnd();
-        glLineWidth(1.0f);
-
-        fillCircle(52, -21, 4.5f, 0.05f, 0.05f, 0.05f, 32);
-        fillCircle(97, -20, 3.5f, 0.05f, 0.05f, 0.05f, 32);
-        fillCircle(52, -21, 1.3f, 0.80f, 0.80f, 0.80f, 32);
-        fillCircle(97, -20, 1.0f, 0.80f, 0.80f, 0.80f, 32);
+        fillCircle(52, -21, 4.5f, 0.06f, 0.10f, 0.17f, 20);
+        fillCircle(97, -20, 3.5f, 0.06f, 0.10f, 0.17f, 20);
+        fillCircle(52, -21, 1.4f, 0.74f, 0.83f, 0.89f, 12);
+        fillCircle(97, -20, 1.2f, 0.74f, 0.83f, 0.89f, 12);
     }
 
-    glColor3f(0.50f, 0.55f, 0.60f);
-    glLineWidth(1.0f);
-    glBegin(GL_LINES);
-        glVertex2f(28, 1);  glVertex2f(95, 1);
-        glVertex2f(40, -2); glVertex2f(65, -12);
-        glVertex2f(65, 4);  glVertex2f(85, 4);
+    drawPlanePanel({{12, 36}, {25, 38}, {45, 5}, {17, 3}}, 0.96f, 0.30f, 0.11f);
+    drawPlanePanel({{0, -3}, {22, -6}, {98, -6}, {122, -3}, {138, 1},
+                    {122, 6}, {98, 9}, {38, 8}, {0, 2}}, 0.94f, 0.97f, 0.99f);
+
+    fillRect(20, 1, 88, 3.5f, 0.89f, 0.23f, 0.09f);
+    drawPlanePanel({{115, -3}, {138, 1}, {115, 7}}, 0.95f, 0.32f, 0.12f);
+
+    drawPlanePanel({{67, 8}, {75, 16}, {90, 19}, {104, 8}}, 0.05f, 0.20f, 0.30f);
+    glColor3f(0.36f, 0.84f, 0.96f);
+    glBegin(GL_TRIANGLES);
+        glVertex2f(75, 10); glVertex2f(80, 15); glVertex2f(94, 11);
     glEnd();
 
-    glDisable(GL_BLEND);
+    drawPlanePanel({{42, 2}, {87, 1}, {69, -15}, {29, -13}}, 0.36f, 0.54f, 0.72f);
+    drawPlanePanel({{36, -9}, {70, -9}, {65, -16}, {30, -14}}, 0.96f, 0.31f, 0.12f);
+    drawPlanePanel({{47, -15}, {68, -15}, {71, -20}, {45, -20}}, 0.68f, 0.77f, 0.85f);
+
+    glLineWidth(1.0f);
     glPopMatrix();
 }
 
