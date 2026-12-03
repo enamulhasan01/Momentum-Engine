@@ -9,7 +9,9 @@
 #include <GL/glut.h>
 #endif
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <chrono>
 #include <random>
 #include <stdlib.h>
 #include <string>
@@ -1404,8 +1406,9 @@ void s4_Sun() {
 void s4_drawCircle(float cx, float cy, float r) {
     glBegin(GL_TRIANGLE_FAN);
     glVertex2f(cx, cy);
-    for(int i = 0; i <= 360; i++) {
-        float angle = i * 3.1416 / 180.0;
+    constexpr int segments = 32;
+    for(int i = 0; i <= segments; i++) {
+        const float angle = i * 6.2831853f / segments;
         float x = cx + r * cos(angle);
         float y = cy + r * sin(angle);
         glVertex2f(x, y);
@@ -1598,7 +1601,6 @@ void s4_Mountain1(float i, float j) {
     glVertex2f(i + 0, j + 150);
     glEnd();
 
-    glEnable(GL_LINE_SMOOTH);
     glLineWidth(2.0);
     glBegin(GL_LINE_LOOP);
     glColor3f(0.20, 0.38, 0.35);
@@ -1638,7 +1640,6 @@ void s4_Mountain2(float i, float j) {
     glVertex2f(i + 0, j + 150);
     glEnd();
 
-    glEnable(GL_LINE_SMOOTH);
     glLineWidth(1.5);
     glBegin(GL_LINE_LOOP);
     glColor3f(0.30, 0.45, 0.42);
@@ -1677,7 +1678,6 @@ void s4_Mountain3(float i, float j) {
     glVertex2f(i + 0, j + 105);
     glEnd();
 
-    glEnable(GL_LINE_SMOOTH);
     glLineWidth(1.5);
     glBegin(GL_LINE_LOOP);
     glColor3f(0.30, 0.45, 0.42);
@@ -2411,9 +2411,9 @@ void s4_draw_landscape_static() {
     s4_GrassBlade(155,220,1);
 }
 
-void s4_draw_boats_animated() {
+void s4_draw_boats_animated(float background_offset) {
     glPushMatrix();
-    float wrap_boats = fmod(s4_boat_offset, 1000.0f);
+    float wrap_boats = fmod(background_offset + s4_boat_offset, 1000.0f);
     glTranslatef(-wrap_boats, 0.0f, 0.0f);
     s4_Boat1();
     s4_Boat2();
@@ -2535,17 +2535,28 @@ void s5_drawSand() {
     glVertex2f(1.0f, -0.44f); glVertex2f(-1.0f, -0.44f);
     glEnd();
 
-    std::minstd_rand sand_rng(12345);
-    std::uniform_int_distribution<int> sand_x(0, 1999), sand_y(0, 649), shade(0, 1);
+    struct SandGrain {
+        float x, y;
+        bool light;
+    };
+    static const auto grains = [] {
+        std::array<SandGrain, 4000> points{};
+        std::minstd_rand sand_rng(12345);
+        std::uniform_int_distribution<int> sand_x(0, 1999), sand_y(0, 649), shade(0, 1);
+        for (auto& grain : points) {
+            grain.x = sand_x(sand_rng) / 1000.0f - 1.0f;
+            grain.y = sand_y(sand_rng) / 1000.0f - 1.0f;
+            grain.light = shade(sand_rng) == 0;
+        }
+        return points;
+    }();
+
     glPointSize(1.5f);
     glBegin(GL_POINTS);
-    for (int i = 0; i < 4000; i++) {
-        float x = (sand_x(sand_rng) / 1000.0f) - 1.0f;
-        float y = -1.0f + (sand_y(sand_rng) / 1000.0f);
-
-        if (shade(sand_rng) == 0) glColor4f(0.9f, 0.75f, 0.50f, 0.6f);
-        else                 glColor4f(0.45f, 0.28f, 0.10f, 0.4f);
-        glVertex2f(x, y);
+    for (const auto& grain : grains) {
+        if (grain.light) glColor4f(0.9f, 0.75f, 0.50f, 0.6f);
+        else             glColor4f(0.45f, 0.28f, 0.10f, 0.4f);
+        glVertex2f(grain.x, grain.y);
     }
     glEnd();
     glPointSize(1.0f);
@@ -3241,7 +3252,7 @@ static bool touchesFuselage(float x, float y, float radius) {
     return gap_x * gap_x + local_y * local_y <= reach * reach;
 }
 
-void update(int value) {
+static void updateSimulation() {
     if (!is_game_over) {
         cloud_offset += 0.7f;
     }
@@ -3270,7 +3281,6 @@ void update(int value) {
             scene2_frames = 0;
             plane_x = -200.0f; plane_y = 95.0f;
             plane_angle = 0.0f; plane_phase = 0;
-            scene1_bg_offset = 0.0f;
         }
     }
     else if (current_scene >= 2) {
@@ -3392,8 +3402,28 @@ void update(int value) {
         }
     }
 
-    glutPostRedisplay();
-    glutTimerFunc(16, update, 0);
+}
+
+using GameClock = std::chrono::steady_clock;
+constexpr auto SIMULATION_STEP = std::chrono::microseconds(16667);
+GameClock::time_point last_update;
+GameClock::duration accumulated_time{};
+
+static void tick(int) {
+    const auto now = GameClock::now();
+    const auto max_elapsed = std::chrono::duration_cast<GameClock::duration>(SIMULATION_STEP * 5);
+    accumulated_time += std::min(now - last_update, max_elapsed);
+    last_update = now;
+
+    while (accumulated_time >= SIMULATION_STEP) {
+        updateSimulation();
+        accumulated_time -= SIMULATION_STEP;
+        glutPostRedisplay();
+    }
+
+    const auto remaining = SIMULATION_STEP - accumulated_time;
+    const auto delay = std::chrono::ceil<std::chrono::milliseconds>(remaining);
+    glutTimerFunc(static_cast<unsigned int>(delay.count()), tick, 0);
 }
 
 
@@ -3542,8 +3572,32 @@ void draw_scene2_foreground() {
     }
 }
 
+struct Viewport {
+    int x, y, width, height;
+};
+
+static Viewport fitViewport(int width, int height) {
+    width = std::max(width, 1);
+    height = std::max(height, 1);
+    const double scale = std::min(static_cast<double>(width) / WIDTH,
+                                  static_cast<double>(height) / HEIGHT);
+    const int fitted_width = std::max(1, static_cast<int>(std::lround(WIDTH * scale)));
+    const int fitted_height = std::max(1, static_cast<int>(std::lround(HEIGHT * scale)));
+    return {(width - fitted_width) / 2, (height - fitted_height) / 2,
+            fitted_width, fitted_height};
+}
+
+Viewport viewport{0, 0, WIDTH, HEIGHT};
+GLuint outgoing_background = 0;
+int last_drawn_scene = 0;
+bool fading_background = false;
+GameClock::time_point fade_start;
+constexpr auto SCENE_FADE = std::chrono::milliseconds(300);
+
 static void resize(int width, int height) {
-    glViewport(0, 0, width, height);
+    viewport = fitViewport(width, height);
+    fading_background = false;
+    glViewport(viewport.x, viewport.y, viewport.width, viewport.height);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     gluOrtho2D(0.0, (float)WIDTH, 0.0, (float)HEIGHT);
@@ -3551,11 +3605,9 @@ static void resize(int width, int height) {
     glLoadIdentity();
 }
 
-static void display(void) {
-    glClear(GL_COLOR_BUFFER_BIT);
-
+static void drawBackground(int scene) {
     // Airport takeoff
-    if (current_scene == 1) {
+    if (scene == 1) {
         draw_shared_sky_sun_clouds(1);
 
         float bg_wrap1 = fmod(scene1_bg_offset, 1200.0f);
@@ -3565,18 +3617,9 @@ static void display(void) {
             glTranslatef(1200.0f, 0.0f, 0.0f);
             draw_scene1_environment();
         glPopMatrix();
-
-        glPushMatrix();
-            float pivot_x = plane_x + PLANE_PIVOT_OFFSET;
-            float pivot_y = plane_y;
-            glTranslatef(pivot_x, pivot_y, 0.0f);
-            glRotatef(plane_angle, 0.0f, 0.0f, 1.0f);
-            glTranslatef(-pivot_x, -pivot_y, 0.0f);
-            draw_airplane(plane_x, plane_y);
-        glPopMatrix();
     }
     // City highway
-    else if (current_scene == 2) {
+    else if (scene == 2) {
         draw_shared_sky_sun_clouds(2);
 
         float bg_wrap = fmod(scene2_bg_offset, 1200.0f);
@@ -3610,10 +3653,9 @@ static void display(void) {
         draw_car(car2_x, 35,  1.0f, 0.9f, 0.0f, true);
         draw_car(car3_x, 35,  0.1f, 0.9f, 0.1f, true);
 
-        draw_scene2_foreground();
     }
     // Underground metro
-    else if (current_scene == 3) {
+    else if (scene == 3) {
 
         glPushMatrix();
         glTranslatef((float)WIDTH / 2.0f, (float)HEIGHT / 2.0f, 0.0f);
@@ -3644,11 +3686,9 @@ static void display(void) {
         glPopMatrix();
 
         glPopMatrix();
-
-        draw_scene2_foreground();
     }
     // Village and river
-    else if (current_scene == 4) {
+    else if (scene == 4) {
 
         glPushMatrix();
         glScalef(1200.0f / 1000.0f, 700.0f / 600.0f, 1.0f);
@@ -3662,19 +3702,16 @@ static void display(void) {
         glPushMatrix();
             glTranslatef(-bg_wrap4, 0.0f, 0.0f);
             s4_draw_landscape_static();
-            s4_draw_boats_animated();
 
             glTranslatef(1000.0f, 0.0f, 0.0f);
             s4_draw_landscape_static();
-            s4_draw_boats_animated();
         glPopMatrix();
+        s4_draw_boats_animated(bg_wrap4);
 
         glPopMatrix();
-
-        draw_scene2_foreground();
     }
     // Sunset beach
-    else if (current_scene == 5) {
+    else if (scene == 5) {
 
         glPushMatrix();
         glTranslatef((float)WIDTH / 2.0f, (float)HEIGHT / 2.0f, 0.0f);
@@ -3711,11 +3748,9 @@ static void display(void) {
         s5_drawSeagulls();
 
         glPopMatrix();
-
-        draw_scene2_foreground();
     }
     // Desert night
-    else if (current_scene == 6) {
+    else if (scene == 6) {
 
         glPushMatrix();
         glTranslatef((float)WIDTH / 2.0f, (float)HEIGHT / 2.0f, 0.0f);
@@ -3731,21 +3766,82 @@ static void display(void) {
             glTranslatef(-bg_wrap6, 0.0f, 0.0f);
             s6_draw_loopable_landscape();
 
-
             glTranslatef(4.0f, 0.0f, 0.0f);
             s6_draw_loopable_landscape();
         glPopMatrix();
 
-
         s6_drawCar(s6_car1_x, -0.76f, 0.6f, 0.15f, 0.15f);
         s6_drawCar(s6_car2_x, -0.88f, 0.15f, 0.3f, 0.6f);
-
 
         s6_drawBirds();
 
         glPopMatrix();
+    }
 
+}
 
+static void captureOutgoingBackground() {
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawBackground(last_drawn_scene);
+    if (outgoing_background == 0) glGenTextures(1, &outgoing_background);
+    glBindTexture(GL_TEXTURE_2D, outgoing_background);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glReadBuffer(GL_BACK);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, viewport.x, viewport.y,
+                     viewport.width, viewport.height, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    fade_start = GameClock::now();
+    fading_background = true;
+}
+
+static void drawBackgroundFade() {
+    if (!fading_background) return;
+    const auto elapsed = GameClock::now() - fade_start;
+    if (elapsed >= SCENE_FADE) {
+        fading_background = false;
+        return;
+    }
+
+    const float progress = std::chrono::duration<float>(elapsed) / SCENE_FADE;
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, outgoing_background);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glColor4f(1.0f, 1.0f, 1.0f, 1.0f - progress);
+    glBegin(GL_QUADS);
+    glTexCoord2f(0, 0); glVertex2f(0, 0);
+    glTexCoord2f(1, 0); glVertex2f(WIDTH, 0);
+    glTexCoord2f(1, 1); glVertex2f(WIDTH, HEIGHT);
+    glTexCoord2f(0, 1); glVertex2f(0, HEIGHT);
+    glEnd();
+    glDisable(GL_BLEND);
+    glDisable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+static void display() {
+    if (last_drawn_scene != 0 && last_drawn_scene != current_scene) {
+        captureOutgoingBackground();
+    }
+    last_drawn_scene = current_scene;
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawBackground(current_scene);
+    drawBackgroundFade();
+
+    if (current_scene == 1) {
+        glPushMatrix();
+            float pivot_x = plane_x + PLANE_PIVOT_OFFSET;
+            float pivot_y = plane_y;
+            glTranslatef(pivot_x, pivot_y, 0.0f);
+            glRotatef(plane_angle, 0.0f, 0.0f, 1.0f);
+            glTranslatef(-pivot_x, -pivot_y, 0.0f);
+            draw_airplane(plane_x, plane_y);
+        glPopMatrix();
+    } else {
         draw_scene2_foreground();
     }
 
@@ -3761,7 +3857,7 @@ int main(int argc, char *argv[]) {
     glutInit(&argc, argv);
     glutInitWindowSize(WIDTH, HEIGHT);
     glutInitWindowPosition(100, 50);
-    glutInitDisplayMode(GLUT_RGB | GLUT_DOUBLE);
+    glutInitDisplayMode(GLUT_RGB | GLUT_DOUBLE | GLUT_MULTISAMPLE);
 
     glutCreateWindow("Enhanced Scene Toggle (1: Airport, 2: City, 3: Metro, 4: Village, 5: Beach, 6: Desert)");
 
@@ -3772,12 +3868,11 @@ int main(int argc, char *argv[]) {
     glutSpecialFunc(specialKeyDown);
     glutSpecialUpFunc(specialKeyUp);
 
-    glClearColor(0.48f, 0.74f, 0.93f, 1.0f);
-    glEnable(GL_LINE_SMOOTH);
-    glHint(GL_LINE_SMOOTH_HINT, GL_NICEST);
-    glEnable(GL_POINT_SMOOTH);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glEnable(GL_MULTISAMPLE);
 
-    glutTimerFunc(16, update, 0);
+    last_update = GameClock::now();
+    glutTimerFunc(17, tick, 0);
     glutMainLoop();
     return EXIT_SUCCESS;
 }
