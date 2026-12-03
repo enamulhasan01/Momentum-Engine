@@ -1,0 +1,7 @@
+/build/
+/main
+/main.exe
+/momentum
+/momentum.exe
+*.dSYM/
+.DS_Store

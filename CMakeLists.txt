@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.16)
+project(MomentumEngine LANGUAGES CXX)
+
+find_package(OpenGL REQUIRED)
+find_package(GLUT REQUIRED)
+if(NOT TARGET OpenGL::GLU)
+    message(FATAL_ERROR "Momentum Engine requires the OpenGL Utility Library (GLU).")
+endif()
+
+add_executable(momentum main.cpp)
+target_compile_features(momentum PRIVATE cxx_std_17)
+set_target_properties(momentum PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(momentum PRIVATE GLUT::GLUT OpenGL::GLU OpenGL::GL)
+
+if(APPLE)
+    target_compile_definitions(momentum PRIVATE GL_SILENCE_DEPRECATION)
+elseif(WIN32)
+    include(CheckCXXSymbolExists)
+    set(CMAKE_REQUIRED_LIBRARIES GLUT::GLUT)
+    check_cxx_symbol_exists(GL_CLAMP_TO_EDGE "GL/glut.h" HAVE_GL_CLAMP_TO_EDGE)
+    check_cxx_symbol_exists(GL_MULTISAMPLE "GL/glut.h" HAVE_GL_MULTISAMPLE)
+    unset(CMAKE_REQUIRED_LIBRARIES)
+
+    # The Windows OpenGL 1.1 header can omit these constants.
+    if(NOT HAVE_GL_CLAMP_TO_EDGE)
+        target_compile_definitions(momentum PRIVATE GL_CLAMP_TO_EDGE=0x812F)
+    endif()
+    if(NOT HAVE_GL_MULTISAMPLE)
+        target_compile_definitions(momentum PRIVATE GL_MULTISAMPLE=0x809D)
+    endif()
+endif()
