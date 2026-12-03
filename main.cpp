@@ -10,8 +10,8 @@
 #endif
 #include <algorithm>
 #include <cmath>
+#include <random>
 #include <stdlib.h>
-#include <time.h>
 #include <string>
 
 const int WIDTH  = 1200;
@@ -65,6 +65,17 @@ float obs_x = WIDTH + 100.0f;
 float obs_y = 480.0f;
 float obs_speed = 7.0f;
 int collision_flash = 0;
+constexpr int HIT_RECOVERY_TICKS = 60;
+int hit_recovery_ticks = 0;
+std::mt19937 spawn_rng;
+
+constexpr float PLANE_SCALE = 1.55f;
+constexpr float PLANE_PIVOT_OFFSET = 105.0f;
+constexpr float CRUISE_X = WIDTH / 4.0f;
+constexpr float FUSELAGE_RADIUS = 9.0f;
+constexpr float BALLOON_RADIUS = 22.0f;
+constexpr float COIN_RADIUS = 15.0f;
+constexpr float BONUS_COIN_RADIUS = 25.0f;
 
 int plane_life = 3;
 bool plane_crashed = false;
@@ -264,8 +275,7 @@ void draw_airplane(float ox, float oy) {
     glPushMatrix();
     glTranslatef(ox, oy, 0);
 
-    float sc = 1.55f;
-    glScalef(sc, sc, 1.0f);
+    glScalef(PLANE_SCALE, PLANE_SCALE, 1.0f);
 
     if (plane_phase == 0 && current_scene == 1) {
         glColor4f(0.0f, 0.0f, 0.0f, 0.18f);
@@ -391,7 +401,7 @@ void draw_obstacle(float ox, float oy) {
         glVertex2f(8, -23);  glVertex2f(15, -10);
     glEnd();
 
-    fillCircle(0, 5, 22, 1.0f, 0.15f, 0.15f, 32);
+    fillCircle(0, 5, BALLOON_RADIUS, 1.0f, 0.15f, 0.15f, 32);
     fillTri(-20, 0, 20, 0, 0, -15, 1.0f, 0.15f, 0.15f);
 
     fillCircle(0, 5, 12, 1.0f, 0.9f, 0.0f, 32);
@@ -404,7 +414,7 @@ void draw_coin(float ox, float oy, int type) {
     glTranslatef(ox, oy, 0);
 
     if (type == 1) {
-        fillCircle(0, 0, 15, 1.0f, 0.85f, 0.0f, 32);
+        fillCircle(0, 0, COIN_RADIUS, 1.0f, 0.85f, 0.0f, 32);
         fillCircle(0, 0, 10, 1.0f, 1.0f, 0.2f, 32);
         glColor3f(0.9f, 0.65f, 0.0f);
         glLineWidth(3.0f);
@@ -414,7 +424,7 @@ void draw_coin(float ox, float oy, int type) {
         glLineWidth(1.0f);
     }
     else if (type == 2) {
-        fillCircle(0, 0, 25, 1.0f, 0.55f, 0.0f, 32);
+        fillCircle(0, 0, BONUS_COIN_RADIUS, 1.0f, 0.55f, 0.0f, 32);
         fillCircle(0, 0, 18, 1.0f, 0.8f, 0.0f, 32);
         glColor3f(1.0f, 0.4f, 0.0f);
         glLineWidth(4.0f);
@@ -2525,14 +2535,15 @@ void s5_drawSand() {
     glVertex2f(1.0f, -0.44f); glVertex2f(-1.0f, -0.44f);
     glEnd();
 
-    srand(12345);
+    std::minstd_rand sand_rng(12345);
+    std::uniform_int_distribution<int> sand_x(0, 1999), sand_y(0, 649), shade(0, 1);
     glPointSize(1.5f);
     glBegin(GL_POINTS);
     for (int i = 0; i < 4000; i++) {
-        float x = ((rand() % 2000) / 1000.0f) - 1.0f;
-        float y = -1.0f + ((rand() % 650) / 1000.0f);
+        float x = (sand_x(sand_rng) / 1000.0f) - 1.0f;
+        float y = -1.0f + (sand_y(sand_rng) / 1000.0f);
 
-        if (rand() % 2 == 0) glColor4f(0.9f, 0.75f, 0.50f, 0.6f);
+        if (shade(sand_rng) == 0) glColor4f(0.9f, 0.75f, 0.50f, 0.6f);
         else                 glColor4f(0.45f, 0.28f, 0.10f, 0.4f);
         glVertex2f(x, y);
     }
@@ -2836,13 +2847,14 @@ void s6_drawSky() {
 }
 
 void s6_drawStars() {
-    srand(12345);
+    std::minstd_rand star_rng(12345);
+    std::uniform_real_distribution<float> star_x(-2.0f, 2.0f), star_y(-0.35f, 1.20f);
     glPointSize(1.2f);
     glColor3f(0.85f, 0.90f, 1.0f);
     glBegin(GL_POINTS);
     for (int i = 0; i < 350; i++) {
-        float x = ((float)rand() / RAND_MAX) * 4.0f - 2.0f;
-        float y = ((float)rand() / RAND_MAX) * 1.55f - 0.35f;
+        float x = star_x(star_rng);
+        float y = star_y(star_rng);
         glVertex2f(x, y);
     }
     glEnd();
@@ -2851,8 +2863,8 @@ void s6_drawStars() {
     glColor3f(1.0f, 1.0f, 1.0f);
     glBegin(GL_POINTS);
     for (int i = 0; i < 80; i++) {
-        float x = ((float)rand() / RAND_MAX) * 4.0f - 2.0f;
-        float y = ((float)rand() / RAND_MAX) * 1.55f - 0.35f;
+        float x = star_x(star_rng);
+        float y = star_y(star_rng);
         glVertex2f(x, y);
     }
     glEnd();
@@ -3201,6 +3213,34 @@ static void updateFlightControls() {
     flight_pitch += (target_pitch - flight_pitch) * PITCH_RESPONSE;
 }
 
+static int spawnRandom(int low, int high) {
+    return std::uniform_int_distribution<int>(low, high)(spawn_rng);
+}
+
+static void respawnObstacle() {
+    obs_x = WIDTH + 100.0f;
+    obs_y = static_cast<float>(spawnRandom(300, 599));
+}
+
+static void respawnCoin() {
+    coin_x = WIDTH + 100.0f + spawnRandom(0, 399);
+    coin_y = static_cast<float>(spawnRandom(250, 599));
+    coin_type = spawnRandom(1, 3) == 1 ? 2 : 1;
+}
+
+static bool touchesFuselage(float x, float y, float radius) {
+    // Undo the same rotation used to draw the plane so the hitbox follows its tilt.
+    const float angle = flight_pitch * 3.14159265f / 180.0f;
+    const float dx = x - (CRUISE_X + PLANE_PIVOT_OFFSET);
+    const float dy = y - (scene2_plane_base_y + scene2_plane_bob);
+    const float local_x = dx * cosf(angle) + dy * sinf(angle) + PLANE_PIVOT_OFFSET;
+    const float local_y = -dx * sinf(angle) + dy * cosf(angle);
+    const float nearest_x = std::clamp(local_x, 5.0f * PLANE_SCALE, 132.0f * PLANE_SCALE);
+    const float gap_x = local_x - nearest_x;
+    const float reach = FUSELAGE_RADIUS + radius;
+    return gap_x * gap_x + local_y * local_y <= reach * reach;
+}
+
 void update(int value) {
     if (!is_game_over) {
         cloud_offset += 0.7f;
@@ -3312,6 +3352,7 @@ void update(int value) {
         // Keep the same run going as the scenery changes.
         if (!is_game_over) {
             if (collision_flash > 0) collision_flash--;
+            if (hit_recovery_ticks > 0) hit_recovery_ticks--;
         }
 
         if (!plane_crashed) {
@@ -3320,45 +3361,23 @@ void update(int value) {
             scene2_plane_bob = sinf(bob_time) * 15.0f;
 
             obs_x -= obs_speed;
-            if (obs_x < -100.0f) {
-                obs_x = WIDTH + 100.0f;
-                obs_y = 300.0f + (rand() % 300);
-            }
+            if (obs_x < -100.0f) respawnObstacle();
 
             coin_x -= coin_speed;
-            if (coin_x < -50.0f) {
-                coin_x = WIDTH + (rand() % 400) + 100.0f;
-                coin_y = 250.0f + (rand() % 350);
-                coin_type = (rand() % 3 == 0) ? 2 : 1;
-            }
+            if (coin_x < -50.0f) respawnCoin();
 
-            float px = (WIDTH / 4.0f) + 65.0f;
-            float py = scene2_plane_base_y + scene2_plane_bob;
-
-            float dx_obs = obs_x - px;
-            float dy_obs = obs_y - py;
-            if (sqrt(dx_obs * dx_obs + dy_obs * dy_obs) < 60.0f) {
+            if (hit_recovery_ticks == 0 && touchesFuselage(obs_x, obs_y + 5.0f, BALLOON_RADIUS)) {
                 collision_flash = 15;
+                hit_recovery_ticks = HIT_RECOVERY_TICKS;
                 plane_life--;
-
-                if (plane_life <= 0) plane_crashed = true;
-
-                obs_x = WIDTH + 100.0f;
-                obs_y = 300.0f + (rand() % 300);
+                plane_crashed = plane_life == 0;
+                respawnObstacle();
             }
 
-            float dcx = coin_x - px;
-            float dcy = coin_y - py;
-            float dist_coin = sqrt(dcx * dcx + dcy * dcy);
-            float hit_radius = (coin_type == 1) ? 40.0f : 50.0f;
-
-            if (dist_coin < hit_radius) {
-                if (coin_type == 1) player_score += 10;
-                else player_score += 20;
-
-                coin_x = WIDTH + (rand() % 400) + 100.0f;
-                coin_y = 250.0f + (rand() % 350);
-                coin_type = (rand() % 3 == 0) ? 2 : 1;
+            const float coin_radius = coin_type == 1 ? COIN_RADIUS : BONUS_COIN_RADIUS;
+            if (!plane_crashed && touchesFuselage(coin_x, coin_y, coin_radius)) {
+                player_score += coin_type == 1 ? 10 : 20;
+                respawnCoin();
             }
         } else {
             if (!is_game_over) {
@@ -3395,6 +3414,8 @@ static void key(unsigned char k, int x, int y) {
 
         plane_life = 3; plane_crashed = false;
         is_game_over = false; crash_fall_speed = 0.0f;
+        collision_flash = 0;
+        hit_recovery_ticks = 0;
         scene2_plane_base_y = 480.0f;
         vertical_speed = 0.0f;
         flight_pitch = CRUISE_PITCH;
@@ -3454,7 +3475,7 @@ void draw_scene2_foreground() {
     }
 
     glPushMatrix();
-        float cruise_x = WIDTH / 4.0f;
+        float cruise_x = CRUISE_X;
         float cruise_y;
         float cruise_angle;
         if (!plane_crashed) {
@@ -3467,7 +3488,7 @@ void draw_scene2_foreground() {
                 cruise_angle = -10.0f;
             }
         }
-        float pivot_x = cruise_x + 105.0f;
+        float pivot_x = cruise_x + PLANE_PIVOT_OFFSET;
         float pivot_y = cruise_y;
         glTranslatef(pivot_x, pivot_y, 0.0f);
         glRotatef(cruise_angle, 0.0f, 0.0f, 1.0f);
@@ -3546,7 +3567,7 @@ static void display(void) {
         glPopMatrix();
 
         glPushMatrix();
-            float pivot_x = plane_x + 105.0f;
+            float pivot_x = plane_x + PLANE_PIVOT_OFFSET;
             float pivot_y = plane_y;
             glTranslatef(pivot_x, pivot_y, 0.0f);
             glRotatef(plane_angle, 0.0f, 0.0f, 1.0f);
@@ -3735,7 +3756,7 @@ static void display(void) {
 // Window setup
 
 int main(int argc, char *argv[]) {
-    srand((unsigned int)time(NULL));
+    spawn_rng.seed(std::random_device{}());
 
     glutInit(&argc, argv);
     glutInitWindowSize(WIDTH, HEIGHT);
