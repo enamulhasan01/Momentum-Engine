@@ -1,6 +1,6 @@
 // Momentum Engine is a 2D flight game with six scrolling scenes.
-// Use Up and Down to steer after takeoff. Press 1 to restart,
-// 2 through 6 to jump to a scene, or lowercase q or Esc to quit.
+// Use Up and Down to steer. After game over, press Space to restart in the city
+// or 1 to replay takeoff. Press 2 through 6 to jump to a scene, or q or Esc to quit.
 
 
 #ifdef __APPLE__
@@ -105,6 +105,9 @@ bool is_game_over = false;
 float crash_fall_speed = 0.0f;
 
 int player_score = 0;
+int best_session_score = 0;
+int coins_collected = 0;
+int furthest_scene_reached = 1;
 
 int   scene3_frames = 0;
 float scene3_bg_offset = 0.0f;
@@ -3269,6 +3272,7 @@ static void spawnCoins() {
 
 static void enterScene(int scene) {
     current_scene = scene;
+    if (!plane_crashed) furthest_scene_reached = std::max(furthest_scene_reached, scene);
     hazard_coin = {};
     if (scene == 1) {
         balloons = {};
@@ -3342,6 +3346,7 @@ static void updateCoin(Coin& coin, float speed) {
     if (fuselageDistanceSquared(coin.x, coin.y) <= reach * reach) {
         coin.active = false;
         player_score += coin.type == 1 ? 10 : 20;
+        coins_collected++;
     }
 }
 
@@ -3495,6 +3500,7 @@ static void updateSimulation() {
                 if (scene2_plane_base_y <= 160.0f) {
                     scene2_plane_base_y = 160.0f;
                     is_game_over = true;
+                    best_session_score = std::max(best_session_score, player_score);
                 }
             }
         }
@@ -3527,29 +3533,59 @@ static void tick(int) {
 
 // Keyboard input
 
-static void key(unsigned char k, int x, int y) {
+static void resetRun(int starting_scene) {
+    cloud_offset = 0.0f;
+    scene1_bg_offset = 0.0f;
+    scene2_bg_offset = 0.0f;
+    scene3_bg_offset = 0.0f;
+    scene4_bg_offset = 0.0f;
+    scene5_bg_offset = 0.0f;
+    scene6_bg_offset = 0.0f;
+    scene2_frames = scene3_frames = scene4_frames = scene5_frames = 0;
+
+    car1_x = 0.0f;
+    car2_x = 450.0f;
+    car3_x = 900.0f;
+    car4_x = 1200.0f;
+    p1_x = 100.0f;
+    p2_x = 800.0f;
+    p3_x = 400.0f;
+    train_offset_x = 0.0f;
+    s4_boat_offset = 0.0f;
+    s5_ship_x = 1.5f;
+    s6_car1_x = 2.0f;
+    s6_car2_x = 2.5f;
+
+    plane_x = 60.0f;
+    plane_y = 95.0f;
+    plane_angle = 0.0f;
+    plane_phase = 0;
+    plane_life = 3;
+    plane_crashed = false;
+    is_game_over = false;
+    crash_fall_speed = 0.0f;
+    collision_flash = 0;
+    hit_recovery_ticks = 0;
+    near_miss_notice = 0;
+    scene2_plane_base_y = 480.0f;
+    scene2_plane_bob = 0.0f;
+    bob_time = 0.0f;
+    vertical_speed = 0.0f;
+    flight_pitch = CRUISE_PITCH;
+    climb_held = descend_held = false;
+
+    player_score = 0;
+    coins_collected = 0;
+    furthest_scene_reached = starting_scene;
+    enterScene(starting_scene);
+}
+
+static void key(unsigned char k, int, int) {
     if (k == 27 || k == 'q') exit(0);
 
-    if (k == '1') {
-        enterScene(1);
-        scene2_frames = 0; scene3_frames = 0; scene4_frames = 0; scene5_frames = 0;
-        scene3_bg_offset = 0.0f; scene4_bg_offset = 0.0f;
-        scene5_bg_offset = 0.0f; s5_ship_x = 1.5f;
-        scene6_bg_offset = 0.0f; s6_car1_x = 2.0f; s6_car2_x = 2.5f;
+    if (k == '1') resetRun(1);
+    if (k == ' ' && is_game_over) resetRun(2);
 
-        plane_x = 60.0f; plane_y = 95.0f; plane_angle = 0.0f;
-        plane_phase = 0; scene1_bg_offset = 0.0f;
-
-        plane_life = 3; plane_crashed = false;
-        is_game_over = false; crash_fall_speed = 0.0f;
-        collision_flash = 0;
-        hit_recovery_ticks = 0;
-        near_miss_notice = 0;
-        scene2_plane_base_y = 480.0f;
-        vertical_speed = 0.0f;
-        flight_pitch = CRUISE_PITCH;
-        player_score = 0;
-    }
     if (k == '2') {
         enterScene(2);
         scene2_frames = 0;
@@ -3594,6 +3630,47 @@ void draw_shared_sky_sun_clouds(int scene_number) {
         draw_sun_scene2((float)WIDTH / 2.0f, 580.0f);
     }
     draw_clouds();
+}
+
+static void drawGameOver() {
+    constexpr std::array<const char*, 6> world_names{
+        "Airport", "City", "Metro", "Village", "Beach", "Desert"
+    };
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glColor4f(0.0f, 0.0f, 0.0f, 0.55f);
+    glBegin(GL_QUADS);
+        glVertex2f(0, 0); glVertex2f(WIDTH, 0);
+        glVertex2f(WIDTH, HEIGHT); glVertex2f(0, HEIGHT);
+    glEnd();
+    glDisable(GL_BLEND);
+
+    constexpr float card_width = 440.0f;
+    constexpr float card_height = 254.0f;
+    constexpr float left = (WIDTH - card_width) / 2.0f;
+    constexpr float bottom = (HEIGHT - card_height) / 2.0f;
+    constexpr float text_left = left + 26.0f;
+    constexpr float value_left = left + 265.0f;
+
+    fillRect(left, bottom, card_width, card_height, 0.06f, 0.12f, 0.19f);
+    fillRect(left, bottom + card_height - 4.0f, card_width, 4.0f, 1.0f, 0.54f, 0.21f);
+    drawWhiteText("GAME OVER", text_left, bottom + 216.0f);
+
+    drawWhiteText("Score", text_left, bottom + 180.0f);
+    drawWhiteText(std::to_string(player_score).c_str(), value_left, bottom + 180.0f);
+    drawWhiteText("Best score (session)", text_left, bottom + 154.0f);
+    drawWhiteText(std::to_string(best_session_score).c_str(), value_left, bottom + 154.0f);
+    drawWhiteText("Coins collected", text_left, bottom + 128.0f);
+    drawWhiteText(std::to_string(coins_collected).c_str(), value_left, bottom + 128.0f);
+    drawWhiteText("Furthest world", text_left, bottom + 102.0f);
+    drawWhiteText(world_names[furthest_scene_reached - 1], value_left, bottom + 102.0f);
+
+    fillRect(text_left, bottom + 76.0f, card_width - 52.0f, 1.0f, 0.32f, 0.42f, 0.53f);
+    drawWhiteText("Space", text_left, bottom + 48.0f);
+    drawWhiteText("Start in the city", text_left + 82.0f, bottom + 48.0f);
+    drawWhiteText("1", text_left, bottom + 23.0f);
+    drawWhiteText("Replay airport takeoff", text_left + 82.0f, bottom + 23.0f);
 }
 
 // Draw the airplane, pickups, and HUD over the scenery in scenes 2 through 6.
@@ -3659,28 +3736,7 @@ void draw_scene2_foreground() {
         drawWhiteText(notice.c_str(), 25.0f, HEIGHT - 86.0f);
     }
 
-    if (is_game_over) {
-        float popup_w = 400.0f; float popup_h = 120.0f;
-        float popup_x = (WIDTH - popup_w) / 2.0f;
-        float popup_y = (HEIGHT - popup_h) / 2.0f;
-
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glColor4f(0.0f, 0.0f, 0.0f, 0.5f);
-        glBegin(GL_QUADS);
-            glVertex2f(0, 0); glVertex2f(WIDTH, 0);
-            glVertex2f(WIDTH, HEIGHT); glVertex2f(0, HEIGHT);
-        glEnd();
-        glDisable(GL_BLEND);
-
-        fillRect(popup_x, popup_y, popup_w, popup_h, 0.0f, 0.0f, 0.0f);
-        std::string game_over_str = "GAME OVER!";
-        std::string final_score_str = "Your Score: " + std::to_string(player_score);
-        std::string restart_str = "Press 1 to Restart";
-        drawText(game_over_str.c_str(), popup_x + 130.0f, popup_y + 80.0f);
-        drawWhiteText(final_score_str.c_str(), popup_x + 135.0f, popup_y + 50.0f);
-        drawWhiteText(restart_str.c_str(), popup_x + 110.0f, popup_y + 20.0f);
-    }
+    if (is_game_over) drawGameOver();
 }
 
 struct Viewport {
