@@ -8,6 +8,7 @@
 #else
 #include <GL/glut.h>
 #endif
+#include <algorithm>
 #include <cmath>
 #include <stdlib.h>
 #include <time.h>
@@ -44,6 +45,19 @@ float p3_x = 400.0f;
 float scene2_plane_base_y = 480.0f;
 float scene2_plane_bob = 0.0f;
 float bob_time = 0.0f;
+
+constexpr float MAX_CLIMB_SPEED = 4.0f;
+constexpr float FLIGHT_ACCELERATION = 0.5f;
+constexpr float FLIGHT_BRAKING = 0.8f;
+constexpr float CRUISE_PITCH = 4.0f;
+constexpr float MAX_STEERING_TILT = 9.0f;
+constexpr float PITCH_RESPONSE = 0.2f;
+constexpr float MIN_FLIGHT_ALTITUDE = 250.0f;
+constexpr float MAX_FLIGHT_ALTITUDE = HEIGHT - 50.0f;
+bool climb_held = false;
+bool descend_held = false;
+float vertical_speed = 0.0f;
+float flight_pitch = CRUISE_PITCH;
 
 float scene2_bg_offset = 0.0f;
 
@@ -3170,6 +3184,23 @@ void s6_draw_loopable_landscape() {
 
 // Simulation updates
 
+static void updateFlightControls() {
+    const int direction = static_cast<int>(climb_held) - static_cast<int>(descend_held);
+    const float target_speed = direction * MAX_CLIMB_SPEED;
+    const float speed_step = direction == 0 ? FLIGHT_BRAKING : FLIGHT_ACCELERATION;
+    vertical_speed += std::clamp(target_speed - vertical_speed, -speed_step, speed_step);
+
+    scene2_plane_base_y = std::clamp(scene2_plane_base_y + vertical_speed,
+                                     MIN_FLIGHT_ALTITUDE, MAX_FLIGHT_ALTITUDE);
+    if ((scene2_plane_base_y == MAX_FLIGHT_ALTITUDE && vertical_speed > 0.0f) ||
+        (scene2_plane_base_y == MIN_FLIGHT_ALTITUDE && vertical_speed < 0.0f)) {
+        vertical_speed = 0.0f;
+    }
+
+    const float target_pitch = CRUISE_PITCH + MAX_STEERING_TILT * vertical_speed / MAX_CLIMB_SPEED;
+    flight_pitch += (target_pitch - flight_pitch) * PITCH_RESPONSE;
+}
+
 void update(int value) {
     if (!is_game_over) {
         cloud_offset += 0.7f;
@@ -3284,6 +3315,7 @@ void update(int value) {
         }
 
         if (!plane_crashed) {
+            updateFlightControls();
             bob_time += 0.05f;
             scene2_plane_bob = sinf(bob_time) * 15.0f;
 
@@ -3364,6 +3396,8 @@ static void key(unsigned char k, int x, int y) {
         plane_life = 3; plane_crashed = false;
         is_game_over = false; crash_fall_speed = 0.0f;
         scene2_plane_base_y = 480.0f;
+        vertical_speed = 0.0f;
+        flight_pitch = CRUISE_PITCH;
         player_score = 0; coin_x = WIDTH + 500.0f;
     }
     if (k == '2') {
@@ -3389,17 +3423,14 @@ static void key(unsigned char k, int x, int y) {
     glutPostRedisplay();
 }
 
-static void specialKey(int key, int x, int y) {
-    if (current_scene >= 2 && !plane_crashed) {
-        if (key == GLUT_KEY_UP) {
-            scene2_plane_base_y += 20.0f;
-        } else if (key == GLUT_KEY_DOWN) {
-            scene2_plane_base_y -= 20.0f;
-        }
-        if (scene2_plane_base_y > HEIGHT - 50.0f) scene2_plane_base_y = HEIGHT - 50.0f;
-        if (scene2_plane_base_y < 250.0f) scene2_plane_base_y = 250.0f;
-    }
-    glutPostRedisplay();
+static void specialKeyDown(int key, int, int) {
+    if (key == GLUT_KEY_UP) climb_held = true;
+    if (key == GLUT_KEY_DOWN) descend_held = true;
+}
+
+static void specialKeyUp(int key, int, int) {
+    if (key == GLUT_KEY_UP) climb_held = false;
+    if (key == GLUT_KEY_DOWN) descend_held = false;
 }
 
 
@@ -3428,7 +3459,7 @@ void draw_scene2_foreground() {
         float cruise_angle;
         if (!plane_crashed) {
             cruise_y = scene2_plane_base_y + scene2_plane_bob;
-            cruise_angle = 4.0f;
+            cruise_angle = flight_pitch;
         } else {
             cruise_y = scene2_plane_base_y;
             cruise_angle = -35.0f;
@@ -3717,7 +3748,8 @@ int main(int argc, char *argv[]) {
     glutDisplayFunc(display);
 
     glutKeyboardFunc(key);
-    glutSpecialFunc(specialKey);
+    glutSpecialFunc(specialKeyDown);
+    glutSpecialUpFunc(specialKeyUp);
 
     glClearColor(0.48f, 0.74f, 0.93f, 1.0f);
     glEnable(GL_LINE_SMOOTH);
