@@ -64,9 +64,21 @@ float flight_pitch = CRUISE_PITCH;
 
 float scene2_bg_offset = 0.0f;
 
-float obs_x = WIDTH + 100.0f;
-float obs_y = 480.0f;
-float obs_speed = 7.0f;
+struct Balloon {
+    float x, y;
+    bool active;
+};
+
+struct Coin {
+    float x, y;
+    int type;
+    bool active;
+};
+
+std::array<Balloon, 2> balloons{};
+std::array<Coin, 6> coins{};
+constexpr float BALLOON_SPEED = 7.0f;
+constexpr float COIN_SPEED = 6.5f;
 int collision_flash = 0;
 constexpr int HIT_RECOVERY_TICKS = 60;
 int hit_recovery_ticks = 0;
@@ -86,10 +98,6 @@ bool is_game_over = false;
 float crash_fall_speed = 0.0f;
 
 int player_score = 0;
-float coin_x = WIDTH + 500.0f;
-float coin_y = 450.0f;
-int coin_type = 1;
-float coin_speed = 6.5f;
 
 int   scene3_frames = 0;
 float scene3_bg_offset = 0.0f;
@@ -353,6 +361,26 @@ void draw_airplane(float ox, float oy) {
     glPopMatrix();
 }
 
+static void drawBalloonGlow() {
+    constexpr int segments = 32;
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glBegin(GL_TRIANGLE_STRIP);
+    for (int i = 0; i <= segments; ++i) {
+        const float angle = i * 6.2831853f / segments;
+        const float x = cosf(angle);
+        const float y = sinf(angle);
+        glColor4f(0.38f, 0.90f, 1.0f, 0.94f);
+        glVertex2f(x * (BALLOON_RADIUS + 1), 5 + y * (BALLOON_RADIUS + 1));
+        glColor4f(0.10f, 0.70f, 1.0f, 0);
+        glVertex2f(x * (BALLOON_RADIUS + 13), 5 + y * (BALLOON_RADIUS + 13));
+    }
+    glEnd();
+    glDisable(GL_BLEND);
+
+    fillCircle(0, 5, BALLOON_RADIUS + 2.0f, 0.72f, 0.97f, 1.0f, segments);
+}
+
 void draw_obstacle(float ox, float oy) {
     glPushMatrix();
     glTranslatef(ox, oy, 0);
@@ -364,6 +392,7 @@ void draw_obstacle(float ox, float oy) {
         glVertex2f(8, -23);  glVertex2f(15, -10);
     glEnd();
 
+    if (current_scene == 6) drawBalloonGlow();
     fillCircle(0, 5, BALLOON_RADIUS, 1.0f, 0.15f, 0.15f, 32);
     fillTri(-20, 0, 20, 0, 0, -15, 1.0f, 0.15f, 0.15f);
 
@@ -3189,15 +3218,47 @@ static int spawnRandom(int low, int high) {
     return std::uniform_int_distribution<int>(low, high)(spawn_rng);
 }
 
-static void respawnObstacle() {
-    obs_x = WIDTH + 100.0f;
-    obs_y = static_cast<float>(spawnRandom(300, 599));
+static void spawnBalloons() {
+    constexpr float start_x = WIDTH + 100.0f;
+    balloons = {};
+    if (current_scene == 2) {
+        float low = static_cast<float>(spawnRandom(325, 380));
+        float high = static_cast<float>(spawnRandom(510, 565));
+        if (spawnRandom(0, 1) == 1) std::swap(low, high);
+        balloons[0] = {start_x, low, true};
+        balloons[1] = {start_x + 220.0f, high, true};
+        return;
+    }
+    balloons[0] = {start_x, static_cast<float>(spawnRandom(300, 599)), true};
 }
 
-static void respawnCoin() {
-    coin_x = WIDTH + 100.0f + spawnRandom(0, 399);
-    coin_y = static_cast<float>(spawnRandom(250, 599));
-    coin_type = spawnRandom(1, 3) == 1 ? 2 : 1;
+static void spawnCoins() {
+    coins = {};
+    if (current_scene == 5) {
+        const float start_x = WIDTH + 240.0f + spawnRandom(0, 100);
+        const float center_y = static_cast<float>(spawnRandom(340, 500));
+        const float direction = spawnRandom(0, 1) == 0 ? -1.0f : 1.0f;
+        constexpr std::array<float, 6> curve{0, 30, 50, 50, 30, 0};
+        for (std::size_t i = 0; i < coins.size(); ++i) {
+            const int type = i == coins.size() - 1 ? 2 : 1;
+            coins[i] = {start_x + i * 78.0f, center_y + direction * curve[i], type, true};
+        }
+        return;
+    }
+    coins[0] = {WIDTH + 100.0f + spawnRandom(0, 399),
+                static_cast<float>(spawnRandom(250, 599)),
+                spawnRandom(1, 3) == 1 ? 2 : 1, true};
+}
+
+static void enterScene(int scene) {
+    current_scene = scene;
+    if (scene == 1) {
+        balloons = {};
+        coins = {};
+    } else {
+        spawnBalloons();
+        spawnCoins();
+    }
 }
 
 static bool touchesFuselage(float x, float y, float radius) {
@@ -3211,6 +3272,47 @@ static bool touchesFuselage(float x, float y, float radius) {
     const float gap_x = local_x - nearest_x;
     const float reach = FUSELAGE_RADIUS + radius;
     return gap_x * gap_x + local_y * local_y <= reach * reach;
+}
+
+static void updateBalloons() {
+    for (auto& balloon : balloons) {
+        if (!balloon.active) continue;
+        balloon.x -= BALLOON_SPEED;
+        if (balloon.x < -100.0f) {
+            balloon.active = false;
+        } else if (hit_recovery_ticks == 0 &&
+                   touchesFuselage(balloon.x, balloon.y + 5.0f, BALLOON_RADIUS)) {
+            balloon.active = false;
+            collision_flash = 15;
+            hit_recovery_ticks = HIT_RECOVERY_TICKS;
+            plane_life--;
+            plane_crashed = plane_life == 0;
+        }
+    }
+    if (!plane_crashed && std::none_of(balloons.begin(), balloons.end(), [](const Balloon& balloon) {
+            return balloon.active;
+        })) {
+        spawnBalloons();
+    }
+}
+
+static void updateCoins() {
+    for (auto& coin : coins) {
+        if (!coin.active) continue;
+        coin.x -= COIN_SPEED;
+        const float radius = coin.type == 1 ? COIN_RADIUS : BONUS_COIN_RADIUS;
+        if (coin.x < -50.0f) {
+            coin.active = false;
+        } else if (touchesFuselage(coin.x, coin.y, radius)) {
+            coin.active = false;
+            player_score += coin.type == 1 ? 10 : 20;
+        }
+    }
+    if (std::none_of(coins.begin(), coins.end(), [](const Coin& coin) {
+            return coin.active;
+        })) {
+        spawnCoins();
+    }
 }
 
 static void updateSimulation() {
@@ -3238,7 +3340,7 @@ static void updateSimulation() {
         scene1_bg_offset = (plane_x - 60.0f) * (1200.0f / 1390.0f);
 
         if (plane_x > (float)WIDTH + 250.0f) {
-            current_scene = 2;
+            enterScene(2);
             scene2_frames = 0;
             plane_x = -200.0f; plane_y = 95.0f;
             plane_angle = 0.0f; plane_phase = 0;
@@ -3266,7 +3368,7 @@ static void updateSimulation() {
 
                 scene2_frames++;
                 if (scene2_frames > 600) { // About 10 seconds at 60 updates per second.
-                    current_scene = 3;
+                    enterScene(3);
                     scene3_frames = 0;
                 }
             }
@@ -3279,7 +3381,7 @@ static void updateSimulation() {
 
                 scene3_frames++;
                 if (scene3_frames > 600) {
-                    current_scene = 4;
+                    enterScene(4);
                     scene4_frames = 0;
                 }
             }
@@ -3291,7 +3393,7 @@ static void updateSimulation() {
 
                 scene4_frames++;
                 if (scene4_frames > 600) {
-                    current_scene = 5;
+                    enterScene(5);
                     scene5_frames = 0;
                 }
             }
@@ -3306,7 +3408,7 @@ static void updateSimulation() {
 
                 scene5_frames++;
                 if (scene5_frames > 600) {
-                    current_scene = 6;
+                    enterScene(6);
                 }
             }
         }
@@ -3331,25 +3433,8 @@ static void updateSimulation() {
             bob_time += 0.05f;
             scene2_plane_bob = sinf(bob_time) * 15.0f;
 
-            obs_x -= obs_speed;
-            if (obs_x < -100.0f) respawnObstacle();
-
-            coin_x -= coin_speed;
-            if (coin_x < -50.0f) respawnCoin();
-
-            if (hit_recovery_ticks == 0 && touchesFuselage(obs_x, obs_y + 5.0f, BALLOON_RADIUS)) {
-                collision_flash = 15;
-                hit_recovery_ticks = HIT_RECOVERY_TICKS;
-                plane_life--;
-                plane_crashed = plane_life == 0;
-                respawnObstacle();
-            }
-
-            const float coin_radius = coin_type == 1 ? COIN_RADIUS : BONUS_COIN_RADIUS;
-            if (!plane_crashed && touchesFuselage(coin_x, coin_y, coin_radius)) {
-                player_score += coin_type == 1 ? 10 : 20;
-                respawnCoin();
-            }
+            updateBalloons();
+            if (!plane_crashed) updateCoins();
         } else {
             if (!is_game_over) {
                 crash_fall_speed += 0.5f;
@@ -3394,7 +3479,7 @@ static void key(unsigned char k, int x, int y) {
     if (k == 27 || k == 'q') exit(0);
 
     if (k == '1') {
-        current_scene = 1;
+        enterScene(1);
         scene2_frames = 0; scene3_frames = 0; scene4_frames = 0; scene5_frames = 0;
         scene3_bg_offset = 0.0f; scene4_bg_offset = 0.0f;
         scene5_bg_offset = 0.0f; s5_ship_x = 1.5f;
@@ -3410,26 +3495,26 @@ static void key(unsigned char k, int x, int y) {
         scene2_plane_base_y = 480.0f;
         vertical_speed = 0.0f;
         flight_pitch = CRUISE_PITCH;
-        player_score = 0; coin_x = WIDTH + 500.0f;
+        player_score = 0;
     }
     if (k == '2') {
-        current_scene = 2;
+        enterScene(2);
         scene2_frames = 0;
     }
     if (k == '3') {
-        current_scene = 3;
+        enterScene(3);
         scene3_frames = 0;
     }
     if (k == '4') {
-        current_scene = 4;
+        enterScene(4);
         scene4_frames = 0;
     }
     if (k == '5') {
-        current_scene = 5;
+        enterScene(5);
         scene5_frames = 0;
     }
     if (k == '6') {
-        current_scene = 6;
+        enterScene(6);
     }
 
     glutPostRedisplay();
@@ -3461,8 +3546,12 @@ void draw_shared_sky_sun_clouds(int scene_number) {
 // Draw the airplane, pickups, and HUD over the scenery in scenes 2 through 6.
 void draw_scene2_foreground() {
     if (!plane_crashed) {
-        draw_obstacle(obs_x, obs_y);
-        draw_coin(coin_x, coin_y, coin_type);
+        for (const auto& balloon : balloons) {
+            if (balloon.active && balloon.x < WIDTH + 40.0f) draw_obstacle(balloon.x, balloon.y);
+        }
+        for (const auto& coin : coins) {
+            if (coin.active && coin.x < WIDTH + 30.0f) draw_coin(coin.x, coin.y, coin.type);
+        }
     }
 
     glPushMatrix();
