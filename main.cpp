@@ -67,6 +67,8 @@ float scene2_bg_offset = 0.0f;
 struct Balloon {
     float x, y;
     bool active;
+    bool passed_close = false;
+    bool made_contact = false;
 };
 
 struct Coin {
@@ -77,6 +79,7 @@ struct Coin {
 
 std::array<Balloon, 2> balloons{};
 std::array<Coin, 6> coins{};
+Coin hazard_coin{};
 constexpr float BALLOON_SPEED = 7.0f;
 constexpr float COIN_SPEED = 6.5f;
 int collision_flash = 0;
@@ -91,6 +94,10 @@ constexpr float FUSELAGE_RADIUS = 9.0f;
 constexpr float BALLOON_RADIUS = 22.0f;
 constexpr float COIN_RADIUS = 15.0f;
 constexpr float BONUS_COIN_RADIUS = 25.0f;
+constexpr float NEAR_MISS_MARGIN = 16.0f;
+constexpr int NEAR_MISS_POINTS = 5;
+constexpr int NEAR_MISS_NOTICE_TICKS = 72;
+int near_miss_notice = 0;
 
 int plane_life = 3;
 bool plane_crashed = false;
@@ -3218,6 +3225,14 @@ static int spawnRandom(int low, int high) {
     return std::uniform_int_distribution<int>(low, high)(spawn_rng);
 }
 
+static void placeHazardCoin(const Balloon& balloon) {
+    if (hazard_coin.active) return;
+
+    // Keep the coin in reach even when the balloon is near the altitude limit.
+    const float side = balloon.y > 500.0f ? -1.0f : 1.0f;
+    hazard_coin = {balloon.x + 35.0f, balloon.y + 5.0f + side * 44.0f, 2, true};
+}
+
 static void spawnBalloons() {
     constexpr float start_x = WIDTH + 100.0f;
     balloons = {};
@@ -3227,9 +3242,11 @@ static void spawnBalloons() {
         if (spawnRandom(0, 1) == 1) std::swap(low, high);
         balloons[0] = {start_x, low, true};
         balloons[1] = {start_x + 220.0f, high, true};
+        placeHazardCoin(balloons[spawnRandom(0, 1)]);
         return;
     }
     balloons[0] = {start_x, static_cast<float>(spawnRandom(300, 599)), true};
+    if (spawnRandom(1, 3) == 1) placeHazardCoin(balloons[0]);
 }
 
 static void spawnCoins() {
@@ -3247,11 +3264,12 @@ static void spawnCoins() {
     }
     coins[0] = {WIDTH + 100.0f + spawnRandom(0, 399),
                 static_cast<float>(spawnRandom(250, 599)),
-                spawnRandom(1, 3) == 1 ? 2 : 1, true};
+                spawnRandom(1, 6) == 1 ? 2 : 1, true};
 }
 
 static void enterScene(int scene) {
     current_scene = scene;
+    hazard_coin = {};
     if (scene == 1) {
         balloons = {};
         coins = {};
@@ -3261,7 +3279,7 @@ static void enterScene(int scene) {
     }
 }
 
-static bool touchesFuselage(float x, float y, float radius) {
+static float fuselageDistanceSquared(float x, float y) {
     // Undo the same rotation used to draw the plane so the hitbox follows its tilt.
     const float angle = flight_pitch * 3.14159265f / 180.0f;
     const float dx = x - (CRUISE_X + PLANE_PIVOT_OFFSET);
@@ -3270,48 +3288,82 @@ static bool touchesFuselage(float x, float y, float radius) {
     const float local_y = -dx * sinf(angle) + dy * cosf(angle);
     const float nearest_x = std::clamp(local_x, 5.0f * PLANE_SCALE, 132.0f * PLANE_SCALE);
     const float gap_x = local_x - nearest_x;
-    const float reach = FUSELAGE_RADIUS + radius;
-    return gap_x * gap_x + local_y * local_y <= reach * reach;
+    return gap_x * gap_x + local_y * local_y;
 }
 
 static void updateBalloons() {
+    constexpr float contact_distance = FUSELAGE_RADIUS + BALLOON_RADIUS;
+    constexpr float near_distance = contact_distance + NEAR_MISS_MARGIN;
+    constexpr float finish_x = CRUISE_X - near_distance;
+
     for (auto& balloon : balloons) {
         if (!balloon.active) continue;
+        const float previous_x = balloon.x;
         balloon.x -= BALLOON_SPEED;
         if (balloon.x < -100.0f) {
             balloon.active = false;
-        } else if (hit_recovery_ticks == 0 &&
-                   touchesFuselage(balloon.x, balloon.y + 5.0f, BALLOON_RADIUS)) {
-            balloon.active = false;
-            collision_flash = 15;
-            hit_recovery_ticks = HIT_RECOVERY_TICKS;
-            plane_life--;
-            plane_crashed = plane_life == 0;
+            continue;
+        }
+
+        const float distance_squared = fuselageDistanceSquared(balloon.x, balloon.y + 5.0f);
+        if (distance_squared <= contact_distance * contact_distance) {
+            balloon.made_contact = true;
+            if (hit_recovery_ticks == 0) {
+                balloon.active = false;
+                collision_flash = 15;
+                hit_recovery_ticks = HIT_RECOVERY_TICKS;
+                plane_life--;
+                plane_crashed = plane_life == 0;
+            }
+        } else if (hit_recovery_ticks == 0 && distance_squared <= near_distance * near_distance) {
+            balloon.passed_close = true;
+        }
+
+        // Wait until the balloon has cleared the tail before awarding the bonus.
+        if (previous_x >= finish_x && balloon.x < finish_x &&
+            balloon.passed_close && !balloon.made_contact && !plane_crashed) {
+            player_score += NEAR_MISS_POINTS;
+            near_miss_notice = NEAR_MISS_NOTICE_TICKS;
         }
     }
-    if (!plane_crashed && std::none_of(balloons.begin(), balloons.end(), [](const Balloon& balloon) {
-            return balloon.active;
-        })) {
-        spawnBalloons();
+}
+
+static void updateCoin(Coin& coin, float speed) {
+    if (!coin.active) return;
+
+    coin.x -= speed;
+    if (coin.x < -50.0f) {
+        coin.active = false;
+        return;
+    }
+
+    const float radius = coin.type == 1 ? COIN_RADIUS : BONUS_COIN_RADIUS;
+    const float reach = FUSELAGE_RADIUS + radius;
+    if (fuselageDistanceSquared(coin.x, coin.y) <= reach * reach) {
+        coin.active = false;
+        player_score += coin.type == 1 ? 10 : 20;
     }
 }
 
 static void updateCoins() {
-    for (auto& coin : coins) {
-        if (!coin.active) continue;
-        coin.x -= COIN_SPEED;
-        const float radius = coin.type == 1 ? COIN_RADIUS : BONUS_COIN_RADIUS;
-        if (coin.x < -50.0f) {
-            coin.active = false;
-        } else if (touchesFuselage(coin.x, coin.y, radius)) {
-            coin.active = false;
-            player_score += coin.type == 1 ? 10 : 20;
-        }
-    }
+    for (auto& coin : coins) updateCoin(coin, COIN_SPEED);
     if (std::none_of(coins.begin(), coins.end(), [](const Coin& coin) {
             return coin.active;
         })) {
         spawnCoins();
+    }
+}
+
+static void updateBalloonsAndCoins() {
+    updateBalloons();
+    if (plane_crashed) return;
+
+    updateCoin(hazard_coin, BALLOON_SPEED);
+    updateCoins();
+    if (std::none_of(balloons.begin(), balloons.end(), [](const Balloon& balloon) {
+            return balloon.active;
+        })) {
+        spawnBalloons();
     }
 }
 
@@ -3426,6 +3478,7 @@ static void updateSimulation() {
         if (!is_game_over) {
             if (collision_flash > 0) collision_flash--;
             if (hit_recovery_ticks > 0) hit_recovery_ticks--;
+            if (near_miss_notice > 0) near_miss_notice--;
         }
 
         if (!plane_crashed) {
@@ -3433,8 +3486,7 @@ static void updateSimulation() {
             bob_time += 0.05f;
             scene2_plane_bob = sinf(bob_time) * 15.0f;
 
-            updateBalloons();
-            if (!plane_crashed) updateCoins();
+            updateBalloonsAndCoins();
         } else {
             if (!is_game_over) {
                 crash_fall_speed += 0.5f;
@@ -3492,6 +3544,7 @@ static void key(unsigned char k, int x, int y) {
         is_game_over = false; crash_fall_speed = 0.0f;
         collision_flash = 0;
         hit_recovery_ticks = 0;
+        near_miss_notice = 0;
         scene2_plane_base_y = 480.0f;
         vertical_speed = 0.0f;
         flight_pitch = CRUISE_PITCH;
@@ -3552,6 +3605,9 @@ void draw_scene2_foreground() {
         for (const auto& coin : coins) {
             if (coin.active && coin.x < WIDTH + 30.0f) draw_coin(coin.x, coin.y, coin.type);
         }
+        if (hazard_coin.active && hazard_coin.x < WIDTH + 30.0f) {
+            draw_coin(hazard_coin.x, hazard_coin.y, hazard_coin.type);
+        }
     }
 
     glPushMatrix();
@@ -3597,6 +3653,11 @@ void draw_scene2_foreground() {
     fillRect(15.0f, HEIGHT - 65.0f, 180.0f, 50.0f, 0.0f, 0.0f, 0.0f);
     drawText(life_str.c_str(), 25.0f, HEIGHT - 35.0f);
     drawWhiteText(score_str.c_str(), 25.0f, HEIGHT - 55.0f);
+    if (near_miss_notice > 0 && !plane_crashed) {
+        const std::string notice = "Near miss +" + std::to_string(NEAR_MISS_POINTS);
+        fillRect(15.0f, HEIGHT - 93.0f, 180.0f, 25.0f, 0.12f, 0.24f, 0.34f);
+        drawWhiteText(notice.c_str(), 25.0f, HEIGHT - 86.0f);
+    }
 
     if (is_game_over) {
         float popup_w = 400.0f; float popup_h = 120.0f;
