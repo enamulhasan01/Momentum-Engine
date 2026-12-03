@@ -1,17 +1,7 @@
+// Momentum Engine is a 2D flight game with six scrolling scenes.
+// Use Up and Down to steer after takeoff. Press 1 to restart,
+// 2 through 6 to jump to a scene, or lowercase q or Esc to quit.
 
-/*
- * 
- * - Scene 1: Airport takeoff with retracting landing gear.
- * - Scene 2: Cruising plane over a bustling city highway with obstacles & coins.
- * - Scene 3: Cross-section underground metro with a moving train.
- * - Scene 4: Serene village with river, moving boats, and drifting clouds.
- * - Scene 5: Sunset beach with ocean, sand grains, and a ship.
- * - Scene 6: Desert Night with camp, starry sky, scrolling background, and cars.
- *
- * - CONTROLS:
- *   Press '1' to play Scene 1 (Auto-transitions all the way to 6)
- *   Press '2', '3', '4', '5', '6' to manually jump to specific scenes.
- */
 
 #ifdef __APPLE__
 #include <GLUT/glut.h>
@@ -29,10 +19,9 @@ const float s3_PI = 3.14159265f;
 const float s5_PI = 3.14159265f;
 const float s6_PI = 3.14159265f;
 
-// Scene Controller
 int current_scene = 1;
 
-// [SHARED ANIMATION VARIABLES]
+// Scene animation and game state
 float cloud_offset = 0.0f;
 
 float scene1_bg_offset = 0.0f;
@@ -91,9 +80,7 @@ float s6_car1_x = 2.0f;
 float s6_car2_x = 2.5f;
 
 
-// ..........................................................................
-// .......................... SHARED LOW-LEVEL HELPERS ......................
-// ..........................................................................
+// Drawing helpers
 
 void setColor3f(float r, float g, float b) { glColor3f(r, g, b); }
 
@@ -147,9 +134,7 @@ void drawWhiteText(const char *text, float x, float y) {
 }
 
 
-// ..........................................................................
-// .......................... SHARED ENVIRONMENT LOGIC ......................
-// ..........................................................................
+// Shared sky and clouds
 
 void draw_sky() {
     glBegin(GL_QUADS);
@@ -259,9 +244,7 @@ void draw_clouds() {
 }
 
 
-// ..........................................................................
-// .......................... GAMEPLAY ELEMENTS (PLANE, COINS) ..............
-// ..........................................................................
+// Airplane, obstacles, and coins
 
 void draw_airplane(float ox, float oy) {
     glPushMatrix();
@@ -431,9 +414,7 @@ void draw_coin(float ox, float oy, int type) {
 }
 
 
-// ..........................................................................
-// ................................ SCENE 1 .................................
-// ..........................................................................
+// Airport takeoff
 
 void draw_brick_wall() {
     float ground_y = 195.0f;
@@ -707,9 +688,7 @@ void draw_scene1_environment() {
 }
 
 
-// ..........................................................................
-// ................................ SCENE 2 .................................
-// ..........................................................................
+// City highway
 
 void draw_modern_building(float ox, float oy, float bw, float bh, float r, float g, float b) {
     glPushMatrix();
@@ -848,7 +827,7 @@ void draw_burj_khalifa(float ox, float oy) {
     glPushMatrix();
     glTranslatef(ox, oy, 0);
 
-    float r = 0.75f, g = 0.76f, b = 0.78f; //base color
+    float r = 0.75f, g = 0.76f, b = 0.78f;
     float tiers[4][3] = {
         {0.0f, 100.0f, 150.0f},
         {150.0f, 70.0f, 120.0f},
@@ -862,12 +841,9 @@ void draw_burj_khalifa(float ox, float oy) {
         float t_h = tiers[t][2];
         float x_offset = -t_w / 2.0f;
 
-        // Draw tier base
         fillRect(x_offset, t_y, t_w, t_h, r, g, b);
-        // Draw tier roof lip
         fillRect(x_offset - 2.0f, t_y + t_h, t_w + 4.0f, 6.0f, r * 0.7f, g * 0.7f, b * 0.7f);
 
-        // Draw windows for this tier
         int cols = (int)((t_w - 4.0f) / 14.0f);
         int rows = (int)(t_h / 18.0f) - 1;
         float block_width = (cols > 0) ? ((cols - 1) * 14.0f + 10.0f) : 0;
@@ -893,7 +869,6 @@ void draw_burj_khalifa(float ox, float oy) {
         }
     }
 
-    // Top Spire
     fillRect(-2.0f, 450.0f, 4.0f, 45.0f, 0.6f, 0.6f, 0.65f);
     fillCircle(0.0f, 495.0f, 3.0f, 1.0f, 0.1f, 0.1f);
 
@@ -904,16 +879,12 @@ void draw_billboard(float ox, float oy) {
     glPushMatrix();
     glTranslatef(ox, oy, 0);
 
-    // White Pillar
     fillRect(-4, 0, 8, 90, 1.0f, 1.0f, 1.0f);
 
-    // Dark Frame
     fillRect(-40, 90, 80, 50, 0.15f, 0.15f, 0.15f);
 
-    // Screen/ Grey-White
     fillRect(-36, 94, 72, 42, 0.85f, 0.88f, 0.90f);
 
-    // Inner design
     fillCircle(0, 115, 12, 0.4f, 0.4f, 0.45f, 20);
 
     glPopMatrix();
@@ -1022,14 +993,10 @@ void draw_street_lamp(float ox, float oy) {
     glPushMatrix();
     glTranslatef(ox, oy, 0);
 
-    // Pole - White
     fillRect(-3, 0, 6, 110, 1.0f, 1.0f, 1.0f);
-    // Arm - White
     fillRect(-25, 105, 25, 5, 1.0f, 1.0f, 1.0f);
-    // Bulb housing
     fillRect(-30, 100, 15, 8, 0.15f, 0.15f, 0.15f);
 
-    // Light bulb - Bright white
     fillCircle(-22.5f, 100, 5, 1.0f, 1.0f, 1.0f, 16);
 
 
@@ -1046,9 +1013,7 @@ void draw_street_lamp(float ox, float oy) {
     glPopMatrix();
 }
 
-// ..........................................................................
-// ................................ SCENE 3 .................................
-// ..........................................................................
+// Underground metro
 
 void s3_drawSky() {
     glBegin(GL_QUADS);
@@ -1386,9 +1351,7 @@ void s3_drawMetroTrain_Moving() {
 }
 
 
-// ..........................................................................
-// ................................ SCENE 4 .................................
-// ..........................................................................
+// Village and river
 
 void s4_sky() {
     glBegin(GL_QUADS);
@@ -2440,9 +2403,7 @@ void s4_draw_boats_animated() {
 }
 
 
-// ..........................................................................
-// ................................ SCENE 5 .................................
-// ..........................................................................
+// Sunset beach
 
 void s5_drawCircle(float cx, float cy, float r, int seg) {
     glBegin(GL_TRIANGLE_FAN);
@@ -2815,9 +2776,7 @@ void s5_draw_landscape_fg() {
     s5_drawLoungeChair(   0.42f, -0.570f, 0.88f, 0.50f, 0.10f);
 }
 
-// ..........................................................................
-// ................................ SCENE 6 .................................
-// ..........................................................................
+// Desert night
 
 void s6_drawCircle(float cx, float cy, float r, int seg) {
     glBegin(GL_TRIANGLE_FAN);
@@ -3209,9 +3168,7 @@ void s6_draw_loopable_landscape() {
 }
 
 
-// ..........................................................................
-// .......................... GAMEPLAY LOGIC......................
-// ..........................................................................
+// Simulation updates
 
 void update(int value) {
     if (!is_game_over) {
@@ -3237,10 +3194,9 @@ void update(int value) {
 
         scene1_bg_offset = (plane_x - 60.0f) * (1200.0f / 1390.0f);
 
-        // Auto transition to Scene 2
         if (plane_x > (float)WIDTH + 250.0f) {
             current_scene = 2;
-            scene2_frames = 0; // Reset timer
+            scene2_frames = 0;
             plane_x = -200.0f; plane_y = 95.0f;
             plane_angle = 0.0f; plane_phase = 0;
             scene1_bg_offset = 0.0f;
@@ -3248,7 +3204,7 @@ void update(int value) {
     }
     else if (current_scene >= 2) {
 
-        // Background-specific updates based on which scene is visible
+        // Advance scenery only in the active scene.
         if (current_scene == 2) {
             if (!is_game_over) {
                 scene2_bg_offset += 3.5f;
@@ -3266,11 +3222,10 @@ void update(int value) {
                 if (p2_x < -50) p2_x = WIDTH + 50.0f;
                 if (p3_x > WIDTH + 50) p3_x = -50.0f;
 
-                // Scene 2 to Scene 3 10-second background transition logic
                 scene2_frames++;
-                if (scene2_frames > 600) { // ~10 seconds at 60 fps
+                if (scene2_frames > 600) { // About 10 seconds at 60 updates per second.
                     current_scene = 3;
-                    scene3_frames = 0; // Prepare scene 3 timer
+                    scene3_frames = 0;
                 }
             }
         }
@@ -3280,7 +3235,6 @@ void update(int value) {
                 train_offset_x -= 0.008f;
                 if (train_offset_x < -2.5f) train_offset_x = 2.5f;
 
-                // Scene 3 to Scene 4 10-second background transition logic
                 scene3_frames++;
                 if (scene3_frames > 600) {
                     current_scene = 4;
@@ -3290,10 +3244,9 @@ void update(int value) {
         }
         else if (current_scene == 4) {
             if (!is_game_over) {
-                scene4_bg_offset += 2.5f; // Scroll landscape continuously
+                scene4_bg_offset += 2.5f;
                 s4_boat_offset += 1.5f;
 
-                // Scene 4 to Scene 5 10-second background transition logic
                 scene4_frames++;
                 if (scene4_frames > 600) {
                     current_scene = 5;
@@ -3303,13 +3256,12 @@ void update(int value) {
         }
         else if (current_scene == 5) {
             if (!is_game_over) {
-                scene5_bg_offset += 0.006f; // Adjust parallax background speed
-                s5_ship_x -= 0.003f;        // Ship moves opposite of plane
+                scene5_bg_offset += 0.006f;
+                s5_ship_x -= 0.003f;
                 if (s5_ship_x < -1.5f) {
                     s5_ship_x = 1.5f;
                 }
 
-                // Scene 5 to Scene 6 10-second background transition logic
                 scene5_frames++;
                 if (scene5_frames > 600) {
                     current_scene = 6;
@@ -3318,15 +3270,15 @@ void update(int value) {
         }
         else if (current_scene == 6) {
             if (!is_game_over) {
-                scene6_bg_offset += 0.005f; // Scroll Scene 6 landscape
-                s6_car1_x -= 0.008f;        // Scene 6 cars moving opposite to plane
+                scene6_bg_offset += 0.005f;
+                s6_car1_x -= 0.008f;
                 s6_car2_x -= 0.013f;
                 if (s6_car1_x < -2.5f) s6_car1_x = 2.5f;
                 if (s6_car2_x < -2.5f) s6_car2_x = 2.5f;
             }
         }
 
-        // SHARED GAMEPLAY LOGIC (Obstacles, Plane, Coins, Score)
+        // Keep the same run going as the scenery changes.
         if (!is_game_over) {
             if (collision_flash > 0) collision_flash--;
         }
@@ -3394,9 +3346,7 @@ void update(int value) {
 }
 
 
-// ..........................................................................
-// ............................. KEYBOARD & INPUT ...........................
-// ..........................................................................
+// Keyboard input
 
 static void key(unsigned char k, int x, int y) {
     if (k == 27 || k == 'q') exit(0);
@@ -3453,21 +3403,19 @@ static void specialKey(int key, int x, int y) {
 }
 
 
-// ..........................................................................
-// .......................... MASTER RENDER PIPELINE ........................
-// ..........................................................................
+// Scene rendering and HUD
 
 void draw_shared_sky_sun_clouds(int scene_number) {
     draw_sky();
     if (scene_number == 1) {
-        draw_sun_scene2(250, 580); // Using scene 2 sun logic for matching size
+        draw_sun_scene2(250, 580);
     } else {
         draw_sun_scene2((float)WIDTH / 2.0f, 580.0f);
     }
     draw_clouds();
 }
 
-// Extracted the shared gameplay elements so they can be drawn over Scene 2, 3, 4, 5, OR 6
+// Draw the airplane, pickups, and HUD over the scenery in scenes 2 through 6.
 void draw_scene2_foreground() {
     if (!plane_crashed) {
         draw_obstacle(obs_x, obs_y);
@@ -3554,9 +3502,7 @@ static void resize(int width, int height) {
 static void display(void) {
     glClear(GL_COLOR_BUFFER_BIT);
 
-    // ..........................................................................
-    // ................................ SCENE 1 .................................
-    // ..........................................................................
+    // Airport takeoff
     if (current_scene == 1) {
         draw_shared_sky_sun_clouds(1);
 
@@ -3577,9 +3523,7 @@ static void display(void) {
             draw_airplane(plane_x, plane_y);
         glPopMatrix();
     }
-    // ..........................................................................
-    // ................................ SCENE 2 .................................
-    // ..........................................................................
+    // City highway
     else if (current_scene == 2) {
         draw_shared_sky_sun_clouds(2);
 
@@ -3616,9 +3560,7 @@ static void display(void) {
 
         draw_scene2_foreground();
     }
-    // ..........................................................................
-    // ................................ SCENE 3 .................................
-    // ..........................................................................
+    // Underground metro
     else if (current_scene == 3) {
 
         glPushMatrix();
@@ -3653,9 +3595,7 @@ static void display(void) {
 
         draw_scene2_foreground();
     }
-    // ..........................................................................
-    // ................................ SCENE 4 .................................
-    // ..........................................................................
+    // Village and river
     else if (current_scene == 4) {
 
         glPushMatrix();
@@ -3681,9 +3621,7 @@ static void display(void) {
 
         draw_scene2_foreground();
     }
-    // ..........................................................................
-    // ................................ SCENE 5 .................................
-    // ..........................................................................
+    // Sunset beach
     else if (current_scene == 5) {
 
         glPushMatrix();
@@ -3724,16 +3662,13 @@ static void display(void) {
 
         draw_scene2_foreground();
     }
-    // ..........................................................................
-    // ................................ SCENE 6 .................................
-    // ..........................................................................
+    // Desert night
     else if (current_scene == 6) {
 
         glPushMatrix();
         glTranslatef((float)WIDTH / 2.0f, (float)HEIGHT / 2.0f, 0.0f);
         glScalef((float)WIDTH / 2.0f, (float)HEIGHT / 2.0f, 1.0f);
 
-        // 1. Static Sky elements
         s6_drawSky();
         s6_drawStars();
         s6_drawMoon();
@@ -3766,7 +3701,7 @@ static void display(void) {
 }
 
 
-// ─── ENTRY ───────────────────────────────────────────────────────────────────
+// Window setup
 
 int main(int argc, char *argv[]) {
     srand((unsigned int)time(NULL));
