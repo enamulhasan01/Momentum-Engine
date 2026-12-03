@@ -210,16 +210,16 @@ static void drawSkyGlow(float x, float y, float rx, float ry, Rgb tint, float op
 }
 
 static void draw_sky(bool city) {
-    const Rgb upper = city ? Rgb{0.17f, 0.28f, 0.40f} : Rgb{0.19f, 0.36f, 0.49f};
-    const Rgb middle = city ? Rgb{0.54f, 0.60f, 0.66f} : Rgb{0.48f, 0.65f, 0.72f};
-    const Rgb horizon = city ? Rgb{0.82f, 0.70f, 0.61f} : Rgb{0.79f, 0.82f, 0.78f};
+    const Rgb upper = city ? Rgb{0.22f, 0.29f, 0.55f} : Rgb{0.10f, 0.42f, 0.65f};
+    const Rgb middle = city ? Rgb{0.53f, 0.57f, 0.76f} : Rgb{0.34f, 0.67f, 0.82f};
+    const Rgb horizon = city ? Rgb{0.96f, 0.69f, 0.53f} : Rgb{0.71f, 0.87f, 0.85f};
     drawGradient(0, WIDTH, 0, 310, horizon, middle);
     drawGradient(0, WIDTH, 310, HEIGHT, middle, upper);
 }
 
 void draw_sun_scene2(float cx, float cy) {
     drawSkyGlow(cx, cy, 125, 125, {1.00f, 0.76f, 0.49f}, 0.36f);
-    fillCircle(cx, cy, 26, 0.98f, 0.88f, 0.71f, 48);
+    fillCircle(cx, cy, 26, 1.00f, 0.86f, 0.53f, 48);
 }
 
 void draw_cloud_puff(float cx, float cy, float rx, float ry) {
@@ -479,9 +479,9 @@ void draw_big_tree(float ox, float oy, float scale) {
 
 void draw_grass() {
     float ext_width = (float)WIDTH * 3.0f;
-    fillRect(0,   0, ext_width, 200, 0.32f, 0.43f, 0.35f);
-    fillRect(0,   0, ext_width, 145, 0.23f, 0.34f, 0.29f);
-    fillRect(0, 145, ext_width,   8, 0.36f, 0.47f, 0.39f);
+    fillRect(0,   0, ext_width, 200, 0.32f, 0.53f, 0.38f);
+    fillRect(0,   0, ext_width, 145, 0.22f, 0.40f, 0.32f);
+    fillRect(0, 145, ext_width,   8, 0.43f, 0.63f, 0.43f);
 }
 
 void draw_runway() {
@@ -708,11 +708,11 @@ void draw_modern_building(float ox, float oy, float bw, float bh, float r, float
             fillRect(wx - 1, wy - 1, 14, 16, frameR, frameG, frameB);
 
             float glass_wr, glass_wg, glass_wb;
-            if ((row + col) % 2 == 0) { glass_wr = 0.37f; glass_wg = 0.56f; glass_wb = 0.65f; }
+            if ((row + col) % 2 == 0) { glass_wr = 0.30f; glass_wg = 0.66f; glass_wb = 0.77f; }
             else { glass_wr = 0.25f; glass_wg = 0.42f; glass_wb = 0.54f; }
 
             if ((row + col * 3) % 7 == 0) {
-                fillRect(wx + 1, wy + 1, 10, 12, 0.87f, 0.72f, 0.48f);
+                fillRect(wx + 1, wy + 1, 10, 12, 0.99f, 0.76f, 0.39f);
             } else {
                 fillRect(wx + 1, wy + 1, 10, 12, glass_wr, glass_wg, glass_wb);
             }
@@ -745,11 +745,11 @@ void draw_cutout_building(float ox, float oy, float bw, float bh, float r, float
                 fillRect(wx - 1, wy - 1, 14, 16, frameR, frameG, frameB);
 
                 float glass_wr, glass_wg, glass_wb;
-                if ((row + col) % 2 == 0) { glass_wr = 0.37f; glass_wg = 0.56f; glass_wb = 0.65f; }
+                if ((row + col) % 2 == 0) { glass_wr = 0.30f; glass_wg = 0.66f; glass_wb = 0.77f; }
                 else { glass_wr = 0.25f; glass_wg = 0.42f; glass_wb = 0.54f; }
 
                 if ((row + col * 3) % 7 == 0) {
-                    fillRect(wx + 1, wy + 1, 10, 12, 0.87f, 0.72f, 0.48f);
+                    fillRect(wx + 1, wy + 1, 10, 12, 0.99f, 0.76f, 0.39f);
                 } else {
                     fillRect(wx + 1, wy + 1, 10, 12, glass_wr, glass_wg, glass_wb);
                 }
@@ -854,11 +854,11 @@ void draw_burj_khalifa(float ox, float oy) {
                 fillRect(wx - 1, wy - 1, 10, 14, 0.4f, 0.6f, 0.8f);
 
                 float glass_wr, glass_wg, glass_wb;
-                if ((row + col + t) % 2 == 0) { glass_wr = 0.37f; glass_wg = 0.56f; glass_wb = 0.65f; }
+                if ((row + col + t) % 2 == 0) { glass_wr = 0.30f; glass_wg = 0.66f; glass_wb = 0.77f; }
                 else { glass_wr = 0.25f; glass_wg = 0.42f; glass_wb = 0.54f; }
 
                 if ((row + col * 3 + t) % 7 == 0) {
-                    fillRect(wx + 1, wy + 1, 6, 10, 0.87f, 0.72f, 0.48f);
+                    fillRect(wx + 1, wy + 1, 6, 10, 0.99f, 0.76f, 0.39f);
                 } else {
                     fillRect(wx + 1, wy + 1, 6, 10, glass_wr, glass_wg, glass_wb);
                 }
@@ -898,9 +898,9 @@ static void drawDistantCity(float scroll) {
         for (std::size_t i = 0; i < heights.size(); ++i) {
             const float x = tile * WIDTH + i * spacing - offset;
             const float roof_y = 162 + heights[i];
-            glColor3f(0.38f, 0.44f, 0.51f);
+            glColor3f(0.36f, 0.38f, 0.54f);
             glVertex2f(x, 158); glVertex2f(x + 67, 158);
-            glColor3f(0.53f, 0.55f, 0.59f);
+            glColor3f(0.60f, 0.54f, 0.66f);
             glVertex2f(x + 67, roof_y); glVertex2f(x, roof_y);
         }
     }
@@ -1033,8 +1033,8 @@ void draw_street_lamp(float ox, float oy) {
 // Underground metro
 
 void s3_drawSky() {
-    drawGradient(-1, 1, -0.20f, 0.34f, {0.79f, 0.83f, 0.82f}, {0.55f, 0.68f, 0.73f});
-    drawGradient(-1, 1, 0.34f, 1, {0.55f, 0.68f, 0.73f}, {0.24f, 0.40f, 0.54f});
+    drawGradient(-1, 1, -0.20f, 0.34f, {0.72f, 0.88f, 0.90f}, {0.43f, 0.68f, 0.79f});
+    drawGradient(-1, 1, 0.34f, 1, {0.43f, 0.68f, 0.79f}, {0.21f, 0.43f, 0.65f});
 }
 
 void s3_drawCircle(float cx, float cy, float r) {
@@ -1142,22 +1142,22 @@ void s3_drawPineTree(float x, float y, float height) {
     glVertex2f(x + s*0.045f, y + s*0.28f);  glVertex2f(x - s*0.045f, y + s*0.28f);
     glEnd();
 
-    glColor3f(0.15f, 0.31f, 0.30f);
+    glColor3f(0.10f, 0.34f, 0.31f);
     glBegin(GL_TRIANGLES);
     glVertex2f(x - s*0.52f, y + s*0.18f); glVertex2f(x + s*0.52f, y + s*0.18f); glVertex2f(x, y + s*0.64f);
     glEnd();
 
-    glColor3f(0.18f, 0.37f, 0.34f);
+    glColor3f(0.15f, 0.43f, 0.38f);
     glBegin(GL_TRIANGLES);
     glVertex2f(x - s*0.38f, y + s*0.50f); glVertex2f(x + s*0.38f, y + s*0.50f); glVertex2f(x, y + s*0.88f);
     glEnd();
 
-    glColor3f(0.22f, 0.42f, 0.37f);
+    glColor3f(0.20f, 0.50f, 0.42f);
     glBegin(GL_TRIANGLES);
     glVertex2f(x - s*0.25f, y + s*0.76f); glVertex2f(x + s*0.25f, y + s*0.76f); glVertex2f(x, y + s*1.08f);
     glEnd();
 
-    glColor3f(0.30f, 0.49f, 0.42f);
+    glColor3f(0.28f, 0.57f, 0.47f);
     glBegin(GL_TRIANGLES);
     glVertex2f(x - s*0.20f, y + s*0.80f); glVertex2f(x, y + s*1.08f); glVertex2f(x, y + s*0.84f);
     glEnd();
@@ -1358,8 +1358,8 @@ void s3_drawMetroTrain_Moving() {
 // Village and river
 
 void s4_sky() {
-    drawGradient(0, 1000, 300, 420, {0.89f, 0.82f, 0.65f}, {0.63f, 0.73f, 0.68f});
-    drawGradient(0, 1000, 420, 600, {0.63f, 0.73f, 0.68f}, {0.34f, 0.51f, 0.58f});
+    drawGradient(0, 1000, 300, 420, {0.94f, 0.86f, 0.60f}, {0.62f, 0.80f, 0.71f});
+    drawGradient(0, 1000, 420, 600, {0.62f, 0.80f, 0.71f}, {0.30f, 0.62f, 0.70f});
 }
 
 void s4_Sun() {
@@ -1423,11 +1423,11 @@ void s4_ground() {
 }
 
 void s4_Field() {
-    drawGradient(0, 1000, 250, 300, {0.42f, 0.46f, 0.31f}, {0.61f, 0.60f, 0.40f});
+    drawGradient(0, 1000, 250, 300, {0.43f, 0.54f, 0.30f}, {0.70f, 0.68f, 0.37f});
 }
 
 void s4_Field2() {
-    drawGradient(0, 1000, 200, 300, {0.30f, 0.43f, 0.33f}, {0.48f, 0.55f, 0.36f});
+    drawGradient(0, 1000, 200, 300, {0.31f, 0.52f, 0.31f}, {0.54f, 0.66f, 0.34f});
 }
 
 void s4_GrassBlade(float x, float y, float s) {
@@ -1493,10 +1493,10 @@ void s4_Road() {
 
 void s4_River() {
     glBegin(GL_QUADS);
-    glColor3f(0.30f, 0.53f, 0.53f);
+    glColor3f(0.25f, 0.62f, 0.65f);
     glVertex2f(0, 188);
     glVertex2f(1000, 188);
-    glColor3f(0.13f, 0.30f, 0.38f);
+    glColor3f(0.09f, 0.34f, 0.44f);
     glVertex2f(1000, 0);
     glVertex2f(0, 0);
     glEnd();
@@ -1517,10 +1517,10 @@ void s4_River() {
 
     glDisable(GL_BLEND);
     glBegin(GL_TRIANGLE_STRIP);
-    glColor3f(0.56f, 0.69f, 0.66f);
+    glColor3f(0.53f, 0.80f, 0.75f);
     glVertex2f(0, 188);
     glVertex2f(1000, 188);
-    glColor3f(0.30f, 0.53f, 0.53f);
+    glColor3f(0.25f, 0.62f, 0.65f);
     glVertex2f(0, 175);
     glVertex2f(1000, 175);
     glEnd();
@@ -1655,7 +1655,7 @@ void s4_Tree(float i, float j) {
 
     float topX = x + 12.5;
     float topY = y + 35;
-    glColor3f(0.26f, 0.46f, 0.35f);
+    glColor3f(0.24f, 0.56f, 0.34f);
 
     glBegin(GL_TRIANGLE_FAN);
     glVertex2f(topX, topY + 32);
@@ -1707,7 +1707,7 @@ void s4_Tree2(float i, float j) {
     glVertex2f(topX - 5, topY + 35);
     glEnd();
 
-    glColor3f(0.26f, 0.46f, 0.35f);
+    glColor3f(0.28f, 0.57f, 0.36f);
     glBegin(GL_TRIANGLE_FAN);
     glVertex2f(topX, topY + 35);
     for(int angle = 0; angle <= 360; angle += 20) {
@@ -1744,7 +1744,7 @@ void s4_Tree3(float i, float j) {
     glVertex2f(x + 10, y + 65);
     glEnd();
 
-    glColor3f(0.23f, 0.39f, 0.31f);
+    glColor3f(0.18f, 0.47f, 0.32f);
     glBegin(GL_TRIANGLES);
     glVertex2f(x + 0,  y + 35);
     glVertex2f(x + 24, y + 35);
@@ -1775,7 +1775,7 @@ void s4_Tree4(float i, float j) {
     glVertex2f(x + 12, y + 65);
     glEnd();
 
-    glColor3f(0.30f, 0.48f, 0.35f);
+    glColor3f(0.35f, 0.59f, 0.36f);
     float cx = x + 15;
     float cy = y + 45;
 
@@ -1820,7 +1820,7 @@ void s4_Tree5(float i, float j) {
     glVertex2f(x + 12, y + 65);
     glEnd();
 
-    glColor3f(0.30f, 0.48f, 0.35f);
+    glColor3f(0.37f, 0.61f, 0.36f);
     float cx = x + 15;
     float cy = y + 45;
 
@@ -2404,9 +2404,9 @@ void s5_gradQuad(float x0, float x1, float yBot, float yTop,
 }
 
 void s5_drawSky() {
-    drawGradient(-1, 1, -0.05f, 0.24f, {0.96f, 0.68f, 0.47f}, {0.73f, 0.49f, 0.48f});
-    drawGradient(-1, 1, 0.24f, 0.61f, {0.73f, 0.49f, 0.48f}, {0.43f, 0.38f, 0.53f});
-    drawGradient(-1, 1, 0.61f, 1, {0.43f, 0.38f, 0.53f}, {0.20f, 0.25f, 0.42f});
+    drawGradient(-1, 1, -0.05f, 0.24f, {1.00f, 0.68f, 0.38f}, {0.92f, 0.49f, 0.48f});
+    drawGradient(-1, 1, 0.24f, 0.61f, {0.92f, 0.49f, 0.48f}, {0.61f, 0.38f, 0.60f});
+    drawGradient(-1, 1, 0.61f, 1, {0.61f, 0.38f, 0.60f}, {0.28f, 0.25f, 0.53f});
 }
 
 void s5_drawSun() {
@@ -2433,7 +2433,7 @@ void s5_drawHorizonHaze() {
 }
 
 void s5_drawOcean() {
-    s5_gradQuad(-1, 1, -0.35f, 0.0f, 0.28f, 0.47f, 0.50f, 0.26f, 0.35f, 0.48f);
+    s5_gradQuad(-1, 1, -0.35f, 0.0f, 0.20f, 0.60f, 0.61f, 0.26f, 0.41f, 0.57f);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -2483,7 +2483,7 @@ void s5_drawFoam() {
 }
 
 void s5_drawSand() {
-    s5_gradQuad(-1, 1, -1.0f, -0.35f, 0.48f, 0.36f, 0.32f, 0.74f, 0.62f, 0.50f);
+    s5_gradQuad(-1, 1, -1.0f, -0.35f, 0.55f, 0.39f, 0.32f, 0.82f, 0.66f, 0.48f);
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -2638,7 +2638,7 @@ void s5_drawPalmTree(float ox, float oy) {
         float angle = i * (s5_PI / 6.0f);
         float length = 0.22f - fabs(i - 3.0f) * 0.02f;
 
-        glColor3f(0.15f, 0.33f + i * 0.013f, 0.30f);
+        glColor3f(0.12f, 0.41f + i * 0.013f, 0.28f);
         glBegin(GL_POLYGON);
         glVertex2f(lx, ly);
         glVertex2f(lx + cosf(angle - 0.12f) * length * 0.5f, ly + sinf(angle - 0.12f) * length * 0.5f);
@@ -2651,7 +2651,7 @@ void s5_drawPalmTree(float ox, float oy) {
         float angle = i * (s5_PI / 6.0f) + 0.1f;
         float length = 0.16f;
 
-        glColor3f(0.24f, 0.45f + i * 0.013f, 0.36f);
+        glColor3f(0.21f, 0.56f + i * 0.013f, 0.34f);
         glBegin(GL_POLYGON);
         glVertex2f(lx, ly);
         glVertex2f(lx + cosf(angle - 0.08f) * length * 0.5f, ly + sinf(angle - 0.08f) * length * 0.5f);
@@ -2802,8 +2802,8 @@ void s6_drawRect(float x, float y, float w, float h, float r, float g, float b) 
 }
 
 void s6_drawSky() {
-    drawGradient(-1, 1, -0.42f, 0.26f, {0.31f, 0.31f, 0.40f}, {0.12f, 0.20f, 0.34f});
-    drawGradient(-1, 1, 0.26f, 1, {0.12f, 0.20f, 0.34f}, {0.045f, 0.085f, 0.17f});
+    drawGradient(-1, 1, -0.42f, 0.26f, {0.39f, 0.29f, 0.49f}, {0.16f, 0.24f, 0.46f});
+    drawGradient(-1, 1, 0.26f, 1, {0.16f, 0.24f, 0.46f}, {0.052f, 0.094f, 0.23f});
 }
 
 void s6_drawStars() {
@@ -2851,7 +2851,7 @@ void s6_drawMoon() {
 }
 
 void s6_drawMountains() {
-    glColor3f(0.33f, 0.29f, 0.35f);
+    glColor3f(0.42f, 0.31f, 0.45f);
     glBegin(GL_TRIANGLES);
     glVertex2f(-1.10f, -0.38f); glVertex2f(-0.55f,  0.28f); glVertex2f( 0.00f, -0.38f);
     glVertex2f( 0.10f, -0.38f); glVertex2f( 0.65f,  0.22f); glVertex2f( 1.15f, -0.38f);
@@ -2862,14 +2862,14 @@ void s6_drawMountains() {
     glVertex2f( 1.30f, -0.38f); glVertex2f( 1.85f,  0.28f); glVertex2f( 2.40f, -0.38f);
     glEnd();
 
-    glColor3f(0.26f, 0.23f, 0.29f);
+    glColor3f(0.32f, 0.24f, 0.37f);
     glBegin(GL_TRIANGLES);
     glVertex2f(-0.90f, -0.40f); glVertex2f(-0.48f,  0.12f); glVertex2f(-0.05f, -0.40f);
     glVertex2f( 0.30f, -0.40f); glVertex2f( 0.72f,  0.16f); glVertex2f( 1.10f, -0.40f);
     glVertex2f( 1.50f, -0.40f); glVertex2f( 1.92f,  0.12f); glVertex2f( 2.35f, -0.40f);
     glEnd();
 
-    glColor3f(0.19f, 0.18f, 0.23f);
+    glColor3f(0.22f, 0.19f, 0.30f);
     glBegin(GL_TRIANGLES);
     glVertex2f(-1.20f, -0.42f); glVertex2f(-0.72f,  0.05f); glVertex2f(-0.28f, -0.42f);
     glVertex2f( 0.25f, -0.42f); glVertex2f( 0.68f,  0.08f); glVertex2f( 1.20f, -0.42f);
@@ -3030,7 +3030,7 @@ void s6_drawTent(float x, float y, float s, float tc_r, float tc_g, float tc_b, 
 }
 
 void s6_drawCampfire(float fx, float fy, float s) {
-    drawSkyGlow(fx, fy - 0.02f * s, 0.38f * s, 0.14f * s, {1.0f, 0.52f, 0.24f}, 0.52f);
+    drawSkyGlow(fx, fy - 0.02f * s, 0.38f * s, 0.14f * s, {1.0f, 0.55f, 0.19f}, 0.52f);
 
     glColor3f(0.30f, 0.18f, 0.08f);
     glLineWidth(4.0f);
